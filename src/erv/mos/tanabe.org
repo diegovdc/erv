@@ -1,0 +1,123 @@
+
+#+begin_src clojure
+
+
+(ns erv.mos.tanabe
+  "Exploration of the Tanabe cycle portion of Wilson's classic MOS paper: https://anaphoria.com/mos.pdf"
+  (:require [erv.mos.submos :as submos]
+            [erv.mos.v3.core :as mos.v3]
+            [erv.mos.mos :refer [mos?]]
+            [erv.utils.core :refer [rotate]]
+            [erv.utils.scale :refer [get-degrees rotate-scale scale-intervals]]))
+#+end_src
+
+#+RESULTS:
+: nil
+
+#+begin_src clojure
+(in-ns 'erv.mos.tanabe)
+#+end_src
+
+#+RESULTS:
+: #namespace[erv.mos.tanabe]
+
+* page 13:
+
+#+begin_src clojure
+
+(def pyth-diat (-> (mos.v3/gen->mos-ratios 4/3 2)
+                (nth 3)
+                :scale
+                (->> (rotate-scale -6))))
+
+(comment
+  (-> (mos.v3/gen->mos-ratios 4/3 2)
+      (nth 3))
+  (map :bounded-ratio pyth-diat) ;; => (1 9/8 81/64 4/3 3/2 27/16 243/128)
+  )
+(do
+  (def pentatonics
+    (->> (submos/make-submos-for-pattern [1 1 1 1 1 1 1] [1 1 2 1 2])
+         ))
+  (->> pentatonics
+       ))
+
+#+end_src
+
+** modes in the diagram of page 13
+#+begin_src clojure
+(mapv
+  (fn [{:keys [rotation mos-degrees]}]
+    [mos-degrees
+     (->> mos-degrees
+          (get-degrees pyth-diat)
+          (sort-by :bounded-ratio)
+          ;; We can rotate by -1 to have modes in B as in the diagram, here they appear as starting in D
+          #_(rotate-scale (* -1 (:degree rotation)))
+          scale-intervals
+          #_(map :bounded-ratio))])
+  (->> pentatonics
+       (map #(update % :mos-degrees sort))
+       (sort-by (juxt #(nth (:mos-degrees %) 0)
+                      #(nth (:mos-degrees %) 1)
+                      #(nth (:mos-degrees %) 2)
+                      #(nth (:mos-degrees %) 3)
+                      #(nth (:mos-degrees %) 4)))
+       #_(#(rotate % -1))))
+
+#+end_src
+
+* Page 14 (paralellogram)
+Following Terumi Narushima we take the last block
+
+Generamos las filas principales. Se trata de pares de =[mos grados]= donde los grados son los comunes que aparecen marcados en el pdf: =GCF, DGC, ADG, EAD y BEA=
+
+#+begin_src clojure
+(map (fn [pattern-rotation-i]
+       (let [submos-pat (rotate [1 1 2 1 2] pattern-rotation-i)]
+         (->> (range 7)
+              (reduce
+                (fn [acc mode-i]
+                  (let [submos (->> (submos/group (rotate [2 2 1 2 2 2 1] mode-i) submos-pat)
+                                    (submos/groups->submos))]
+                    (if (mos? submos)
+                      (update-in acc [submos] (fnil conj []) mode-i)
+                      acc)))
+                {})
+              #_(filter (comp mos? second)))))
+     (range 5))
+#+end_src
+
+#+RESULTS:
+: ({[2 2 3 2 3] [0 3 4]} {[2 3 2 3 2] [1 4 5]} {[3 2 3 2 2] [2 5 6]} {[2 3 2 2 3] [0 1 4]} {[3 2 2 3 2] [1 2 5]})
+
+
+Segun Terumi, =BEA= es =LsLss=, es decir ={[3 2 3 2 2] [2 5 6]}=, por lo que =2 5 6= corresponden a =E A B=. Si aplicamos el patrón =3 2 3 2 2= a los grados excluidos, deberíamos de generar las otras filas del bloque.
+
+
+#+begin_src clojure
+(let [mos [2 2 1 2 2 2 1]
+      mos-degs (scale-steps->degrees mos)
+      mos-deg->chromatic-deg (into {} (map vector (range) mos-degs))
+      chromatic-submos [3 2 3 2 2]
+      submos (scale-steps->degrees [2 1 2 1 1])]
+  (->> (range 7)
+       (mapv (fn [deg]
+               (let [chromatic-degs (mapv #(mos-deg->chromatic-deg (mod (+ % deg) 7)) submos)
+                     first-deg (first chromatic-degs)]
+                 (->> chromatic-degs
+                      (mapv (fn [d] (mod (- d first-deg) 12))
+                            )
+                      (#(conj % 12))
+                      (partition 2 1)
+                      (mapv (fn [[a b]] (- b a)))))))
+       set
+       sort
+       reverse))
+#+end_src
+
+#+RESULTS:
+: ([4 2 3 2 1] [4 1 4 2 1] [4 1 4 1 2] [3 2 4 1 2] [3 2 3 2 2])
+
+Sí funciona!
+
