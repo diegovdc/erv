@@ -254,3 +254,12 @@
   (is (= {:by-notes {1N [[1 9/8 5/4] [1 5/4 3/2] [5/4 3/2 7/4]]},
           :by-degrees {1N [[0 1 2] [0 2 3] [2 3 4]]}}
          (proportional-chords 3 (ratios->scale [1 3 5 7 9])))))
+
+(deftest ji-intervals->scale-test
+  (is (= '({:bounded-ratio 1, :bounding-period 2N, :ratio 1}
+           {:bounded-ratio 5/4, :bounding-period 2N, :ratio 5/4}
+           {:bounded-ratio 3/2, :bounding-period 2N, :ratio 3/2})
+         (->> [1 3 5]
+              ratios->scale
+              scale-intervals
+              ji-intervals->scale))))

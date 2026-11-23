@@ -175,6 +175,17 @@
         rest* (- scale-size (apply + intervals-minus-rest))]
     (conj intervals-minus-rest rest*)))
 
+(defn ji-intervals->scale
+  "Given a sequence of intervals, convert them into a scale."
+  [intervals]
+  (let [ratios (reduce
+                (fn [acc interval]
+
+                  (conj acc (* (last acc) interval)))
+                [(exact.utils/->exact 1)]
+                intervals)]
+    (ratios->scale (last ratios) (drop-last ratios))))
+
 (defn diamond
   [period factors]
   (let [factors (map exact.utils/->exact factors)

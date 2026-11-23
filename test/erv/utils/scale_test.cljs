@@ -7,6 +7,7 @@
    [erv.utils.ratios :refer [ratios->scale]]
    [erv.utils.scale :refer [cross-set dedupe-scale degree-stack diamond
                             find-subset-degrees get-degrees
+                            ji-intervals->scale
                             proportional-chords proportional-difference
                             rotate-scale scale->stacked-subscale
                             scale-intervals scale-steps->degrees tritriadic]]))
@@ -215,4 +216,15 @@
               exact.utils/parse-ratios
               ratios->scale
               (proportional-chords 3)
+              exact.utils/make-readable))))
+
+(deftest ji-intervals->scale-test
+  (is (= '({:ratio "1", :bounded-ratio "1", :bounding-period "2"}
+           {:ratio "5/4", :bounded-ratio "5/4", :bounding-period "2"}
+           {:ratio "3/2", :bounded-ratio "3/2", :bounding-period "2"})
+         (->> "1 3 5"
+              exact.utils/parse-ratios
+              ratios->scale
+              scale-intervals
+              ji-intervals->scale
               exact.utils/make-readable))))
