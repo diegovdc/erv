@@ -1,10 +1,13 @@
 (ns erv.meru.convergence
   (:require [clojure.string :as str]
+            [quil.core :as q]
             [erv.meru.recurrent-series :as meru.rs]
             [erv.utils.complex :refer [->Complex c-abs c-add c-div c-mul c-pow
                                        c-sub]]))
+;;;;;;;;;;;;;;;;;;
+;; * EVALUACIÓN DE POLINOMIOS Y DURAND-KERNER ---
+;;;;;;;;;;;;;;;;;;
 
-;; --- 2. EVALUACIÓN DE POLINOMIOS Y DURAND-KERNER ---
 (defn eval-poly [coeffs x]
   (reduce (fn [acc c] (c-add (c-mul acc x) (->Complex c 0.0)))
           (->Complex 0 0) coeffs))
@@ -33,7 +36,6 @@
                roots)]
           (recur new-roots (inc i)))))))
 
-    ;; --- 3. DERIVACIÓN DEL POLINOMIO (CORREGIDA) ---
 (defn recurrence->polynomial [lag-coeff-map]
   (let [max-lag (apply max (keys lag-coeff-map))
         initial-vector (vec (concat [1.0] (repeat max-lag 0.0)))]
@@ -42,7 +44,9 @@
      initial-vector
      lag-coeff-map)))
 
-    ;; --- 4. LA FUNCIÓN DE PREDICCIÓN ---
+;;;;;;;;;;;;;;;;;;
+;; ** Classify convergence
+;;;;;;;;;;;;;;;;;;
 (defn classify-convergence
   "Dada una recurrencia H_n = sum(c * H_{n-lag}), predice su comportamiento."
   [lag-coeff-map & {:keys [tolerance] :or {tolerance 1e-6}}]
@@ -80,26 +84,14 @@
        (filter :converges?)
        first
        :dominant-value))
+
 (comment
-
-  ;; --- 5. EJEMPLOS DE USO ---
-
-  ;; Ejemplo 1: Fibonacci (H_n = H_n-1 + H_n-2)
-  ;; Debería converger hacia adelante (1.618) y oscilar hacia atrás (raíz negativa -0.618)
   (classify-convergence {1 1.0, 2 1.0})
-  (get-convergence {1 1.0, 2 1.0})
-  ;; => {:forward {:converges? true, :dominant-value 1.618033..., :oscillates? false}
-  ;;     :backward {:converges? false, :oscillates? false} ...} 
-  ;; (Nota: backward tiene una raíz negativa, por lo que no "converge" a un valor positivo estable)
+  (get-convergence {1 1.0, 2 1.0}))
 
-  ;; Ejemplo 2: Wilson (H_n = 2H_n-3 + H_n-1)
-  ;; Debería converger hacia adelante (1.695) y oscilar hacia atrás (raíces complejas)
-  (classify-convergence {3 2.0, 1 1.0})
-
-  ;; Ejemplo 3: Wilson (H_n = 4H_n-3 - 2H_n-2)
-  ;; Debería divergir/oscular hacia adelante (raíces complejas dominantes) 
-  ;; y converger hacia atrás (raíz real pequeña 1.1795)
-  (classify-convergence {3 4.0, 2 -2.0}))
+;;;;;;;;;;;;;;;;;;
+;; * Polynomial root analysis
+;;;;;;;;;;;;;;;;;;
 
 ;; ---------- Solver lineal complejo (eliminación gaussiana) ----------
 (defn solve-complex-system [A b]
@@ -152,9 +144,11 @@
 (defn cents [ratio]
   (* 1200 (/ (Math/log (double ratio)) (Math/log 2.0))))
 
-;; ============================================================
-;; 6. Análisis principal
-;; ============================================================
+;;;;;;;;;;;;;;;;;;
+;; ** Analysis v.1
+;; prefer v2 (see below)
+;;;;;;;;;;;;;;;;;;
+
 (defn analyze-sequence-contributions
   [lag-coeff-map sequence & {:keys [threshold rho-linear-limit]
                              :or {threshold AUDIBLE-THRESHOLD
@@ -182,13 +176,13 @@
      (fn [n H-n]
        (let [ts      (rel-terms n)
              ts-prev (when (pos? n) (rel-terms (dec n)))
-             mags    (mapv c-abs ts)       ;; mags[0] = 1 exactamente
-             rhos    mags                  ;; relativo al dominante
+             mags    (mapv c-abs ts) ;; mags[0] = 1 exactamente
+             rhos    mags            ;; relativo al dominante
 
              dev-contribs
              (mapv (fn [i]
                      (if (zero? i)
-                       0.0                       ;; FIX: dominante = 0.0 siempre
+                       0.0 ;; FIX: dominante = 0.0 siempre
                        (when (and (>= n 1) (< (nth rhos i) rho-linear-limit))
                          (let [ratio  (nth ratios i)
                                decay  (c-pow ratio (dec n))
@@ -214,7 +208,7 @@
           :pure-cents pure-cents
           :deviation-cents deviation-cents
           :linear-approx-valid? linear-valid?
-          :valid? linear-valid?               ;; alias para extract-series
+          :valid? linear-valid? ;; alias para extract-series
           :max-non-dominant-rho max-rho
           :wobble-audible? (> max-rho threshold)
           :root-contribs dev-contribs
@@ -229,6 +223,68 @@
                      :deviation-contribution-cents (nth dev-contribs i)
                      :audible? (> rho threshold)}))
                 (range k))}))
+     sequence)))
+
+;;;;;;;;;;;;;;;;;;
+;; ** Analysis v.2
+;;;;;;;;;;;;;;;;;;
+
+(defn exact-root-contributions
+  [lag-coeff-map sequence]
+  (let [coeffs (recurrence->polynomial lag-coeff-map)
+        raw-roots (find-roots coeffs)
+        k (count raw-roots)
+        seeds (take k sequence)
+        raw-constants (roots->constants raw-roots seeds)
+        {:keys [roots constants]} (sort-roots-canonical raw-roots raw-constants)
+        dominant (first roots)
+        dominant-c (first constants)
+        dominant-mag (c-abs dominant)
+        pure-cents (cents dominant-mag)
+        ratios   (mapv #(c-div % dominant) roots)       ;; λ_i / λ_1
+        c-ratios (mapv #(c-div % dominant-c) constants) ;; c_i / c_1
+        rel-terms (fn [n]
+                    (mapv (fn [r cr] (c-mul cr (c-pow r n))) ratios c-ratios))
+        sum-all   (fn [ts] (reduce c-add (->Complex 0.0 0.0) ts))
+        cents-ratio (fn [s1 s2]
+                      (when (and s1 s2
+                                 (pos? (c-abs s1))
+                                 (pos? (c-abs s2)))
+                        (cents (* dominant-mag (/ (c-abs s1) (c-abs s2))))))]
+    (map-indexed
+     (fn [n H-n]
+       (let [ts        (rel-terms n)
+             ts-prev   (when (pos? n) (rel-terms (dec n)))
+             s-all     (sum-all ts)
+             s-all-p   (when ts-prev (sum-all ts-prev))
+             tot-cents (cents-ratio s-all s-all-p)
+             contribs  (mapv (fn [i]
+                               (if (zero? i)
+                                 0.0 ;; FIX: dominante → 0.0 por convención
+                                 (when s-all-p
+                                   (let [ts-wo  (assoc ts i (->Complex 0.0 0.0))
+                                         tsp-wo (assoc ts-prev i (->Complex 0.0 0.0))
+                                         c-wo   (cents-ratio (sum-all ts-wo)
+                                                             (sum-all tsp-wo))]
+                                     (when (and tot-cents c-wo)
+                                       (- tot-cents c-wo))))))
+                             (range k))
+             mags      (mapv c-abs ts) ;; mags[0] = 1 exactamente
+              ;; FIX: rhos = mags, ya que mags[0] = 1 (relativo a dominante = magnitud)
+             rhos      mags]
+         {:n n :H_n H-n
+          :interval-cents tot-cents
+          :abs-interval-cents (when tot-cents (Math/abs (double tot-cents)))
+          :pure-cents pure-cents
+          :deviation-cents (when tot-cents (- tot-cents pure-cents))
+          :valid? true
+          :root-contribs contribs
+          :roots (mapv (fn [i]
+                         {:index i
+                          :deviation-contribution-cents (nth contribs i)
+                          :relative-to-dominant (nth rhos i)
+                          :audible? (> (nth rhos i) 0.003)})
+                       (range k))}))
      sequence)))
 
 (defn summarise
@@ -258,79 +314,9 @@
              :valid? linear-approx-valid?})
           analysis)))
 
-(defn exact-root-contributions
-  [lag-coeff-map sequence]
-  (let [coeffs (recurrence->polynomial lag-coeff-map)
-        raw-roots (find-roots coeffs)
-        k (count raw-roots)
-        seeds (take k sequence)
-        raw-constants (roots->constants raw-roots seeds)
-        {:keys [roots constants]} (sort-roots-canonical raw-roots raw-constants)
-        dominant (first roots)
-        dominant-c (first constants)
-        dominant-mag (c-abs dominant)
-        pure-cents (cents dominant-mag)
-        ratios   (mapv #(c-div % dominant) roots)         ;; λ_i / λ_1
-        c-ratios (mapv #(c-div % dominant-c) constants)   ;; c_i / c_1
-        rel-terms (fn [n]
-                    (mapv (fn [r cr] (c-mul cr (c-pow r n))) ratios c-ratios))
-        sum-all   (fn [ts] (reduce c-add (->Complex 0.0 0.0) ts))
-        cents-ratio (fn [s1 s2]
-                      (when (and s1 s2
-                                 (pos? (c-abs s1))
-                                 (pos? (c-abs s2)))
-                        (cents (* dominant-mag (/ (c-abs s1) (c-abs s2))))))]
-    (map-indexed
-     (fn [n H-n]
-       (let [ts        (rel-terms n)
-             ts-prev   (when (pos? n) (rel-terms (dec n)))
-             s-all     (sum-all ts)
-             s-all-p   (when ts-prev (sum-all ts-prev))
-             tot-cents (cents-ratio s-all s-all-p)
-             contribs  (mapv (fn [i]
-                               (if (zero? i)
-                                 0.0   ;; FIX: dominante → 0.0 por convención
-                                 (when s-all-p
-                                   (let [ts-wo  (assoc ts i (->Complex 0.0 0.0))
-                                         tsp-wo (assoc ts-prev i (->Complex 0.0 0.0))
-                                         c-wo   (cents-ratio (sum-all ts-wo)
-                                                             (sum-all tsp-wo))]
-                                     (when (and tot-cents c-wo)
-                                       (- tot-cents c-wo))))))
-                             (range k))
-             mags      (mapv c-abs ts)        ;; mags[0] = 1 exactamente
-             ;; FIX: rhos = mags, ya que mags[0] = 1 (relativo a dominante = magnitud)
-             rhos      mags]
-         {:n n :H_n H-n
-          :interval-cents tot-cents
-          :abs-interval-cents (when tot-cents (Math/abs (double tot-cents)))
-          :pure-cents pure-cents
-          :deviation-cents (when tot-cents (- tot-cents pure-cents))
-          :valid? true
-          :root-contribs contribs
-          :roots (mapv (fn [i]
-                         {:index i
-                          :deviation-contribution-cents (nth contribs i)
-                          :relative-to-dominant (nth rhos i)
-                          :audible? (> (nth rhos i) 0.003)})
-                       (range k))}))
-     sequence)))
-
-(comment
-  (require '[erv.meru.recurrent-series :as meru.rs]
-           '[erv.utils.core :refer [round2]])
-  (let [params {2 1.0, 3 1.0}
-        seed (->> params keys (apply max) (#(repeat % 1)))
-        seed [2 -1 1]
-        series (->>  (meru.rs/gen-recurrent-series {:params params
-                                                    :seed seed})
-                     (take 25))]
-    (interleave series (map (comp (fn [xs] (map #(round2 3 %) xs)) :proportions)))
-
-    (map #(select-keys % [:H_n :root-contribs] (summarise (analyze-sequence-contributions params series))))))
-
-(require '[quil.core :as q]
-         '[quil.middleware :as m])
+;;;;;;;;;;;;;;;;;;
+;; * Plots for root analysis
+;;;;;;;;;;;;;;;;;;
 
 ;; Registro global para mantener las ventanas abiertas
 (defonce open-plots (atom {}))
@@ -606,10 +592,10 @@
              (q/exit)))))
 
 (comment
-  (require '[erv.meru.recurrent-series :as meru.rs]
-           '[erv.utils.core :refer [round2]])
-  (zoom-plot analysis 30 200 :title "La Gran Explosión")
+  (require '[erv.meru.recurrent-series :as meru.rs])
+
   (reset! open-plots {})
+
   (let [params {13 1, 4 3}
         seed (->> params keys (apply max) (range) (map (fn [_] (rand-int 20))))
         ;; seed [1 1 1 1 1 1 1]
@@ -624,21 +610,16 @@
     (def analysis-3
       (exact-root-contributions params series))
 
-    #_(show-plot analysis :id :am  :metric :proportion)
-    #_(show-plot analysis :id :a)
     (show-plot analysis-3 :id :ame  :metric :proportion
                ;; :start-n 9 :end-n 21
                )
     (show-plot analysis-3 :id :ae
-               :start-n 300 :end-n 330)
-    [seed (->> analysis (map (comp bigint :H_n)))]))
+               :start-n 300 :end-n 330)))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;
+;; * Seeds
 ;; Farthest point sampling: encontrar series muy distintas con los mismo params
-
-;; ============================================================
-;; 1. Extraer la "huella temporal" de una semilla
-;; ============================================================
+;;;;;;;;;;;;;;;;;;
 
 (defn seed->features
   "Genera la serie desde la semilla, la analiza, y devuelve la huella
@@ -660,10 +641,6 @@
            (take N)
            (mapv (fn [step] (double (or (:deviation-cents step) 0.0))))))
     (catch Exception _ nil)))
-
-;; ============================================================
-;; 2. Distancia Euclídea (la métrica que captura la evolución)
-;; ============================================================
 
 (defn euclidean-dist [v1 v2]
   (Math/sqrt
@@ -805,13 +782,9 @@
                  :end-n 25
                  :title (str (if (zero? i) "REFERENCIA: " "DIFERENTE: ") seed)))))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; convolucion de coeficientes
-;; busca polinomios que generarn el mismo convergente
-
-;; ============================================================
-;; 1. Convertir recurrencia a polinomio (ya lo tienes)
-;; ============================================================
+;;;;;;;;;;;;;;;;;;
+;; * Polynomial siblings
+;;;;;;;;;;;;;;;;;;
 
 (defn recurrence->polynomial [lag-coeff-map]
   (let [a (apply max (keys lag-coeff-map))
@@ -893,9 +866,8 @@
   (def base {3 1.0, 2 1.0})             ; Número Plástico
   (def P (recurrence->polynomial base)) ; [1 0 -1 -1]
 
-  (map :recurrence (find-2-term-sisters P 150))
-
-  (-> res))
+  ;; TODO: seems like this is missing some polynomials
+  (map :recurrence (find-2-term-sisters P 150)))
 
 
 
