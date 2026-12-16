@@ -15,7 +15,7 @@
   ([{:keys [period max-size]
      :or {period 2 max-size 100}}
     convergence-double]
-   (->> (gen->mos-ratios (rationalize (round2 3 convergence-double)) period max-size)
+   (->> (gen->mos-ratios (rationalize (round2 3 convergence-double)) period {:max-len max-size})
         (map :meta))))
 
 (defn convergence-mos-data-summary

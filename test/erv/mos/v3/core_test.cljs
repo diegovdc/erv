@@ -6,7 +6,7 @@
 
 (deftest gen->mos-ratios-test
   (testing "Basic test"
-    (let [result (-> (gen->mos-ratios (exact.utils/parse-ratio "3/2") 2 7)
+    (let [result (-> (gen->mos-ratios (exact.utils/parse-ratio "3/2") 2 {:max-len 7})
                      (exact.utils/make-readable))]
       (is (= '{:meta
                {:mos/pattern.name "2s5L",
@@ -43,7 +43,7 @@
                 {:ratio "243/128", :bounded-ratio "243/128", :bounding-period "2"})}
              (last result)))))
   (testing "Integer generator"
-    (let [result (-> (gen->mos-ratios 3 2 7)
+    (let [result (-> (gen->mos-ratios 3 2 {:max-len 7})
                      (exact.utils/make-readable))]
       (is (= '{:meta
                {:mos/pattern.name "2s5L",
@@ -80,7 +80,7 @@
                 {:ratio "243/128", :bounded-ratio "243/128", :bounding-period "2"})}
              (last result)))))
   (testing "Floating point generator"
-    (let [result (-> (gen->mos-ratios 1.618 2 7)
+    (let [result (-> (gen->mos-ratios 1.618 2 {:max-len 7})
                      (exact.utils/make-readable))]
       (is (= '{:meta
                {:mos/pattern.name "4s3L",

@@ -226,3 +226,5 @@
      (assoc acc (key-fn m) m))
    {}
    maps))
+
+(defn log2 [n] (/ (Math/log n) (Math/log 2)))

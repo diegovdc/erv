@@ -110,4 +110,4 @@
              {:bounded-ratio 3/2, :bounding-period 2, :ratio 3/2}
              {:bounded-ratio 27/16, :bounding-period 2, :ratio 27/16}
              {:bounded-ratio 243/128, :bounding-period 2, :ratio 243/128})}]
-         (subject/gen->mos-ratios 3/2 2 7))))
+         (subject/gen->mos-ratios 3/2 2 {:max-len 7}))))
