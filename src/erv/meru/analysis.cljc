@@ -715,7 +715,7 @@
                     :title full-title
                     :size [width height]
                     ;; Removed: (q/no-loop)
-                    :setup (fn [] nil)
+                    :setup (fn [] (q/frame-rate 1))
                     :draw (fn [] (draw-plot @state-atom)))]
         (println "Creating new window:" id)
         (swap! open-plots assoc id {:applet applet :state-atom state-atom}))))
