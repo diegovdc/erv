@@ -116,9 +116,37 @@
    coll))
 
 #?(:cljs
+   (defn- decimal-string->exact
+     [s]
+     (let [negative? (str/starts-with? s "-")
+           unsigned (if negative? (subs s 1) s)
+           [mantissa exponent-str] (str/split unsigned #"[eE]" 2)
+           [whole fraction] (str/split mantissa #"\." 2)
+           fraction (or fraction "")
+           digits (str whole fraction)
+           scale (- (if exponent-str (js/parseInt exponent-str 10) 0)
+                    (count fraction))
+           numerator (str (when negative? "-") digits)]
+       (if (neg? scale)
+         (parse-ratio (str numerator "/1" (apply str (repeat (- scale) "0"))))
+         (parse-ratio (str numerator (apply str (repeat scale "0"))))))))
+
+#?(:cljs
    (defn rationalize
-     [num]
-     (let [decimal-places (-> num str (str/split ".") last count)
-           denom (int (pow 10 decimal-places))]
-       (e// (e/native->integer (* denom num))
-            (e/native->integer denom)))))
+     "Convert a finite JavaScript number to an exact integer or ratio.
+
+     With one argument, the number's decimal string is parsed exactly. With
+     `decimal-places`, the number is first rounded with `toFixed` to that many
+     decimal places. This avoids native-integer scaling and correctly handles
+     scientific notation."
+     ([x]
+      (when-not (and (number? x) (js/isFinite x))
+        (throw (ex-info "Can only rationalize finite numbers" {:value x})))
+      (decimal-string->exact (str x)))
+     ([x decimal-places]
+      (when-not (and (number? x) (js/isFinite x))
+        (throw (ex-info "Can only rationalize finite numbers" {:value x})))
+      (when-not (and (int? decimal-places) (<= 0 decimal-places))
+        (throw (ex-info "`decimal-places` must be a non-negative integer"
+                        {:decimal-places decimal-places})))
+      (decimal-string->exact (.toFixed x decimal-places)))))
