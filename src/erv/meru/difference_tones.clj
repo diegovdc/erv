@@ -72,7 +72,7 @@
   (require '[clojure.pprint :as pprint])
   (pprint/pprint
    (analyze-diff-tones
-    {:seed [1 -1 1] ;; [7 7 7 ] es interesante
+    {:seed [1 -1 1] ;; [7 7 7] is interesting
      :params {3 2, 1 1}
      :max-len 12
      :drop-first 5})))

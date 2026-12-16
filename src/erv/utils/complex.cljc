@@ -2,7 +2,7 @@
   (:require
    [clojure.math :refer [sqrt]]))
 
-;; --- 1. ARITMÉTICA COMPLEJA BÁSICA ---
+;; --- Basic complex arithmetic ---
 (defrecord Complex [re im])
 (defn c-add [a b] (->Complex (+ (:re a) (:re b)) (+ (:im a) (:im b))))
 (defn c-sub [a b] (->Complex (- (:re a) (:re b)) (- (:im a) (:im b))))

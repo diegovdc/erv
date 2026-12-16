@@ -147,15 +147,16 @@
                      :i2 2})
   (recurrent-series {:seed (range 1 5) , :i1 3, :i2 4}))
 
-(->> '({:seed (-1 -3 5 7/2 5/3), :i1 1, :i2 3}
-       #_{:seed (1 2 3), :i1 1, :i2 3}
-       #_{:seed (1 2 3), :i1 2, :i2 3}
-       #_{:seed (1 2 3 4), :i1 1, :i2 4}
-       #_{:seed (1 2 3 4), :i1 2, :i2 4}
-       #_{:seed (1 2 3 4), :i1 3, :i2 4})
-     (map recurrent-series)
-     (filter :reached-convergence?)
-     #_(map :convergence))
+(comment
+  (->> '({:seed (-1 -3 5 7/2 5/3), :i1 1, :i2 3}
+         #_{:seed (1 2 3), :i1 1, :i2 3}
+         #_{:seed (1 2 3), :i1 2, :i2 3}
+         #_{:seed (1 2 3 4), :i1 1, :i2 4}
+         #_{:seed (1 2 3 4), :i1 2, :i2 4}
+         #_{:seed (1 2 3 4), :i1 3, :i2 4})
+       (map recurrent-series)
+       (filter :reached-convergence?)
+       #_(map :convergence)))
 
 (comment
   (require '[erv.mos.v3.core :as mos.v3])

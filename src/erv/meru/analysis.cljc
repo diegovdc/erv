@@ -1,21 +1,35 @@
-(ns erv.meru.convergence
+(ns erv.meru.analysis
+  "Analysis helpers for linear recurrences used in Meru scale research.
+
+  Includes characteristic-polynomial construction and root finding, convergence
+  classification, per-root contribution analysis, plotting, seed sampling, and
+  polynomial sibling search."
   (:require [clojure.string :as str]
             [quil.core :as q]
             [erv.meru.recurrent-series :as meru.rs]
             [erv.utils.complex :refer [->Complex c-abs c-add c-div c-mul c-pow
                                        c-sub]]))
 ;;;;;;;;;;;;;;;;;;
-;; * EVALUACIÓN DE POLINOMIOS Y DURAND-KERNER ---
+;; * Polynomial evaluation and Durand-Kerner
 ;;;;;;;;;;;;;;;;;;
 
-(defn eval-poly [coeffs x]
+(defn- eval-poly
+  "Evaluate a polynomial with descending coefficients at complex `x` using Horner's method."
+  [coeffs x]
   (reduce (fn [acc c] (c-add (c-mul acc x) (->Complex c 0.0)))
           (->Complex 0 0) coeffs))
 
-(defn remove-at [coll idx]
+(defn- remove-at
+  "Return `coll` with the element at `idx` removed."
+  [coll idx]
   (concat (take idx coll) (drop (inc idx) coll)))
 
-(defn find-roots [coeffs & {:keys [iterations] :or {iterations 300}}]
+(defn- find-roots
+  "Find the complex roots of a polynomial using the Durand-Kerner method.
+
+  `coeffs` are in descending order. Options:
+    :iterations  number of iterations (default 300)."
+  [coeffs & {:keys [iterations] :or {iterations 300}}]
   (let [n (dec (count coeffs))
         initial-roots (map (fn [k]
                              (let [base (->Complex 0.4 0.9)]
@@ -36,7 +50,13 @@
                roots)]
           (recur new-roots (inc i)))))))
 
-(defn recurrence->polynomial [lag-coeff-map]
+(defn recurrence->polynomial
+  "Convert a recurrence map of `{lag coefficient}` into the characteristic
+  polynomial in descending coefficient order.
+
+  For example, `{3 1, 2 1}` becomes `[1.0 0.0 -1.0 -1.0]`, representing
+  x^3 - x - 1."
+  [lag-coeff-map]
   (let [max-lag (apply max (keys lag-coeff-map))
         initial-vector (vec (concat [1.0] (repeat max-lag 0.0)))]
     (reduce-kv
@@ -48,24 +68,31 @@
 ;; ** Classify convergence
 ;;;;;;;;;;;;;;;;;;
 (defn classify-convergence
-  "Dada una recurrencia H_n = sum(c * H_{n-lag}), predice su comportamiento."
+  "Classify forward and backward convergence of a linear recurrence.
+
+  Returns a map with `:forward` and `:backward` entries, each containing
+  `:converges?`, `:dominant-value`, and `:oscillates?`. For `:backward`,
+  `:dominant-value` is the reciprocal of the smallest-magnitude root.
+
+  Options:
+    :tolerance  numerical tolerance (default 1e-6)."
   [lag-coeff-map & {:keys [tolerance] :or {tolerance 1e-6}}]
   (let [coeffs (recurrence->polynomial lag-coeff-map)
         roots (find-roots coeffs)
         roots-with-mag (map (fn [r] {:root r :mag (c-abs r)}) roots)
 
-            ;; Raíz dominante Forward (la de mayor magnitud)
+            ;; Dominant forward root (largest magnitude)
         max-root (apply max-key :mag roots-with-mag)
 
-            ;; Raíz dominante Backward (la de menor magnitud no-cero)
+            ;; Dominant backward root (smallest non-zero magnitude)
         min-root (apply min-key :mag (filter #(> (:mag %) tolerance) roots-with-mag))
 
-            ;; Análisis Forward
+            ;; Forward analysis
         fwd-real? (< (abs (:im (:root max-root))) tolerance)
         fwd-pos? (pos? (:re (:root max-root)))
         fwd-converges? (and fwd-real? fwd-pos?)
 
-            ;; Análisis Backward
+            ;; Backward analysis
         bwd-real? (< (abs (:im (:root min-root))) tolerance)
         bwd-pos? (pos? (:re (:root min-root)))
         bwd-converges? (and bwd-real? bwd-pos?)]
@@ -78,6 +105,9 @@
                 :oscillates? (not bwd-real?)}}))
 
 (defn get-convergence
+  "Return the dominant value of the first converging direction, checking
+  forward convergence before backward convergence. Returns nil if neither
+  direction converges."
   [lag-coeff-map & {:keys [_tolerance] :as opts}]
   (->> (classify-convergence lag-coeff-map opts)
        vals
@@ -93,8 +123,10 @@
 ;; * Polynomial root analysis
 ;;;;;;;;;;;;;;;;;;
 
-;; ---------- Solver lineal complejo (eliminación gaussiana) ----------
-(defn solve-complex-system [A b]
+;; ---------- Complex linear solver (Gaussian elimination) ----------
+(defn- solve-complex-system
+  "Solve the complex linear system `A x = b` using Gaussian elimination."
+  [A b]
   (let [n (count A)
         aug (mapv (fn [row val] (conj row val)) A b)]
     (loop [mat aug, col 0]
@@ -103,8 +135,8 @@
           (if (< row 0)
             sol
             (let [sum (reduce c-add (->Complex 0 0)
-                              (map-indexed (fn [i v] (c-mul v (nth sol i)))
-                                           (subvec (nth mat row) 0 row)))
+                              (map-indexed (fn [i v] (c-mul v (nth sol (+ row 1 i))))
+                                           (subvec (nth mat row) (inc row) n)))
                   val (c-div (c-sub (nth (nth mat row) n) sum)
                              (nth (nth mat row) row))]
               (recur (assoc sol row val) (dec row)))))
@@ -120,28 +152,42 @@
                               mat (range (inc col) n)))]
           (recur mat (inc col)))))))
 
-(defn roots->constants [roots seeds]
+(defn- roots->constants
+  "Solve for the coefficients `c_i` in `H_n = sum(c_i * root_i^n)` from the
+  characteristic roots and the first `k` sequence values."
+  [roots seeds]
   (let [k (count roots)
         A (mapv (fn [n] (mapv #(c-pow % n) roots)) (range k))
         b (mapv (fn [s] (->Complex s 0.0)) seeds)]
     (solve-complex-system A b)))
 
 ;; ============================================================
-;; 4. Orden canónico: magnitud descendente, desempate por parte imaginaria
+;; 4. Canonical order: descending magnitude, tie-broken by imaginary part
 ;; ============================================================
-(defn sort-roots-canonical [roots constants]
+(defn- sort-roots-canonical
+  "Sort roots by descending magnitude, breaking ties by descending imaginary
+  part, and apply the same permutation to their constants.
+
+  Returns `{:roots ..., :constants ...}`."
+  [roots constants]
   (let [paired (mapv vector roots constants)
         sorted (sort-by (fn [[r _]] [(- (c-abs r)) (- (:im r))]) paired)]
     {:roots (mapv first sorted)
      :constants (mapv second sorted)}))
 
 ;; ============================================================
-;; 5. Conversión a cents
+;; 5. Conversion to cents
 ;; ============================================================
-(def ^:const CENTS-COEFF (* 1200 (/ 1 (Math/log 2.0))))  ; ≈ 1731.234
-(def ^:const AUDIBLE-THRESHOLD 0.003)  ; ρ por debajo de esto → inaudible
+(def ^:private ^:const CENTS-COEFF
+  "Cents per natural-log unit: 1200 / ln 2, approximately 1731.234."
+  (* 1200 (/ 1 (Math/log 2.0))))
+(def ^:private ^:const AUDIBLE-THRESHOLD
+  "Relative root magnitude below which a contribution is considered inaudible."
+  0.003)
 
-(defn cents [ratio]
+(defn- cents
+  "Convert a ratio to cents using `1200 * log2(ratio)`."
+  [ratio]
   (* 1200 (/ (Math/log (double ratio)) (Math/log 2.0))))
 
 ;;;;;;;;;;;;;;;;;;
@@ -150,6 +196,16 @@
 ;;;;;;;;;;;;;;;;;;
 
 (defn analyze-sequence-contributions
+  "Compute a first-order approximation of each characteristic root's contribution
+  to every step in `sequence`.
+
+  This is the linear approximation (v1); `exact-root-contributions` computes
+  leave-one-out contributions instead.
+
+  Options:
+    :threshold         magnitude threshold for audible contributions
+    :rho-linear-limit  maximum non-dominant magnitude for the linear
+                       approximation (default 0.1)."
   [lag-coeff-map sequence & {:keys [threshold rho-linear-limit]
                              :or {threshold AUDIBLE-THRESHOLD
                                   rho-linear-limit 0.1}}]
@@ -176,13 +232,13 @@
      (fn [n H-n]
        (let [ts      (rel-terms n)
              ts-prev (when (pos? n) (rel-terms (dec n)))
-             mags    (mapv c-abs ts) ;; mags[0] = 1 exactamente
-             rhos    mags            ;; relativo al dominante
+             mags    (mapv c-abs ts) ;; mags[0] = 1 exactly
+             rhos    mags            ;; relative to the dominant root
 
              dev-contribs
              (mapv (fn [i]
                      (if (zero? i)
-                       0.0 ;; FIX: dominante = 0.0 siempre
+                       0.0 ;; FIX: dominant root is always 0.0
                        (when (and (>= n 1) (< (nth rhos i) rho-linear-limit))
                          (let [ratio  (nth ratios i)
                                decay  (c-pow ratio (dec n))
@@ -208,7 +264,7 @@
           :pure-cents pure-cents
           :deviation-cents deviation-cents
           :linear-approx-valid? linear-valid?
-          :valid? linear-valid? ;; alias para extract-series
+          :valid? linear-valid? ;; alias for extract-series
           :max-non-dominant-rho max-rho
           :wobble-audible? (> max-rho threshold)
           :root-contribs dev-contribs
@@ -230,6 +286,11 @@
 ;;;;;;;;;;;;;;;;;;
 
 (defn exact-root-contributions
+  "Compute each characteristic root's contribution by recomputing the interval
+  cents with that root removed.
+
+  The dominant root (canonical index 0) is defined to contribute 0.0. Returns
+  one map per step in `sequence`."
   [lag-coeff-map sequence]
   (let [coeffs (recurrence->polynomial lag-coeff-map)
         raw-roots (find-roots coeffs)
@@ -260,7 +321,7 @@
              tot-cents (cents-ratio s-all s-all-p)
              contribs  (mapv (fn [i]
                                (if (zero? i)
-                                 0.0 ;; FIX: dominante → 0.0 por convención
+                                 0.0 ;; FIX: dominant root is 0.0 by convention
                                  (when s-all-p
                                    (let [ts-wo  (assoc ts i (->Complex 0.0 0.0))
                                          tsp-wo (assoc ts-prev i (->Complex 0.0 0.0))
@@ -269,8 +330,8 @@
                                      (when (and tot-cents c-wo)
                                        (- tot-cents c-wo))))))
                              (range k))
-             mags      (mapv c-abs ts) ;; mags[0] = 1 exactamente
-              ;; FIX: rhos = mags, ya que mags[0] = 1 (relativo a dominante = magnitud)
+             mags      (mapv c-abs ts) ;; mags[0] = 1 exactly
+              ;; FIX: rhos = mags, since mags[0] = 1 (relative to dominant = magnitude)
              rhos      mags]
          {:n n :H_n H-n
           :interval-cents tot-cents
@@ -287,20 +348,16 @@
                        (range k))}))
      sequence)))
 
-(defn summarise
-  "Tabla resumen del análisis. Cada fila:
-   - :n                índice
-   - :deviation-cents  desviación real del intervalo respecto al generador puro
-                       (cents, redondeada; nil si el ratio no es positivo)
-   - :root-contribs    vector con la contribución de cada raíz (cents, redondeada),
-                       en orden canónico: índice 0 = dominante (siempre 0.0),
-                       índices 1..k-1 = no dominantes. nil cuando la aproximación
-                       lineal no es válida para esa raíz (ρ > rho-linear-limit).
-   - :valid?           true si la aproximación lineal es fiable en este paso
+(defn- summarise
+  "Build a rounded summary table for steps produced by
+  `analyze-sequence-contributions`.
 
-   Opciones:
-     :decimals  decimales a conservar al redondear (default 2). Reduce si quieres
-                una tabla más compacta; aumenta si necesitas más resolución."
+  Each row contains `:n`, `:H_n`, `:deviation-cents`, `:root-contribs`, and
+  `:valid?`. `:root-contribs` is in canonical root order with the dominant root
+  at index 0.
+
+  Options:
+    :decimals  number of decimal places to keep (default 2)."
   [analysis & {:keys [decimals] :or {decimals 2}}]
   (let [factor (Math/pow 10.0 decimals)
         round-to (fn [v]
@@ -318,11 +375,18 @@
 ;; * Plots for root analysis
 ;;;;;;;;;;;;;;;;;;
 
-;; Registro global para mantener las ventanas abiertas
+;; Global registry of open plot windows
 (defonce open-plots (atom {}))
 
-;; ---------- Extracción de series ----------
-(defn extract-series
+;; ---------- Series extraction ----------
+(defn- extract-series
+  "Convert analysis steps into plotting data.
+
+  Returns `{:ns ..., :series ..., :n-roots ..., :invalid-range ..., :metric ...}`,
+  where each series is a vector of `[n value]` pairs.
+
+  Options:
+    :metric  `:cents` (default) or `:proportion`."
   [analysis & {:keys [metric] :or {metric :cents}}]
   (let [analysis (if (map? analysis) [analysis] analysis)
         first-step (first analysis)
@@ -351,12 +415,15 @@
      :invalid-range invalid-range
      :metric metric}))
 
-;; ---------- Colores ----------
-(defn hue-for [i]
+;; ---------- Colors ----------
+(defn- hue-for
+  "Return the deterministic HSB hue for root index `i` using golden-angle spacing."
+  [i]
   (mod (* i 0.61803398875) 1.0))
 
-;; ---------- Dibujo ----------
-(defn draw-plot
+;; ---------- Drawing ----------
+(defn- draw-plot
+  "Draw a root-contribution plot for the state returned by `extract-series`."
   [{:keys [series n-roots invalid-range ns metric]}]
   (q/background 15 15 20)
   (q/color-mode :hsb 360 100 100 100)
@@ -384,7 +451,7 @@
         mx (q/mouse-x)
         my (q/mouse-y)]
 
-    ;; 1. Zona sombreada
+    ;; 1. Shaded region
     (when invalid-range
       (let [[a b] invalid-range
             x1 (x->px a)
@@ -393,7 +460,7 @@
         (q/fill 0 40 20)
         (q/rect x1 margin (- x2 x1) plot-h)))
 
-    ;; 2. Ejes y grid
+    ;; 2. Axes and grid
     (q/stroke 0 0 40)
     (q/stroke-weight 1)
     (q/line margin (y->px 0) (- w margin) (y->px 0))
@@ -438,7 +505,7 @@
     (q/text (if (= metric :cents) "Cents deviation" "Proportion (ρ)") 0 0)
     (q/pop-matrix)
 
-    ;; 3. Dibujo de series
+    ;; 3. Series drawing
     (let [others (remove zero? (range n-roots))
           sorted-indices (concat
                           (sort-by (fn [i]
@@ -456,11 +523,11 @@
           (q/stroke-weight (if is-dominant? 3.5 1.5))
           (q/no-fill)
 
-          ;; Líneas
+          ;; Lines
           (doseq [[[n1 v1] [n2 v2]] (partition 2 1 pts)]
             (q/line (x->px n1) (y->px v1) (x->px n2) (y->px v2)))
 
-          ;; Puntos y detección de hover
+          ;; Points and hover detection
           (q/no-stroke)
           (q/fill h-val 80 95)
           (doseq [[n v] pts]
@@ -477,7 +544,7 @@
                 (q/ellipse px py (if is-dominant? 12 9) (if is-dominant? 12 9))
                 (q/ellipse px py (if is-dominant? 8 5) (if is-dominant? 8 5))))))))
 
-    ;; 4. Leyenda flotante
+    ;; 4. Floating legend
     (when (and (pos? n-roots) (nil? @closest-point))
       (let [box-w 150
             box-h (+ 10 (* n-roots 18))
@@ -530,13 +597,20 @@
                         (format "Value: %.2f cents" (double val))
                         (format "Value: %.4f ρ" (double val)))]
           (q/text val-str (+ tooltip-x 10) (+ tooltip-y 47)))))))
-;; ---------- Wrappers Quil ----------
-(defn filter-by-n-range [analysis start-n end-n]
+;; ---------- Quil wrappers ----------
+(defn- filter-by-n-range
+  "Return analysis steps with `:n` between `start-n` and `end-n` inclusive.
+  A nil `end-n` returns `analysis` unchanged."
+  [analysis start-n end-n]
   (if (nil? end-n)
     analysis
     (filter #(<= start-n (:n %) end-n) analysis)))
 
 (defn show-plot
+  "Open or update a Quil window showing `analysis`.
+
+  Windows are reused by `:id`. Options: `:title`, `:width`, `:height`,
+  `:start-n`, `:end-n` (nil for no upper bound), and `:metric`."
   [analysis & {:keys [id title width height start-n end-n metric]
                :or {id :default-plot
                     title "Root Contributions"
@@ -549,33 +623,36 @@
         full-title (str title " [" (name metric) "] " start-n " to " (or end-n "end"))]
 
     (if-let [existing (get @open-plots id)]
-      ;; SI EXISTE: Actualizar el átomo
+      ;; If present: update the state atom
       (let [{:keys [applet state-atom]} existing]
-        (println "Actualizando ventana:" id)
+        (println "Updating window:" id)
         (reset! state-atom new-state)
 
-        ;; Actualizar el título de la ventana (con try/catch por seguridad)
+        ;; Update window title (try/catch for safety)
         (try
           (.setTitle (.getSurface applet) full-title)
           (catch Exception _ nil))
 
-        ;; Forzamos el redibujado dentro del contexto de Quil
+        ;; Force redraw within the Quil context
         (q/with-sketch applet
           (q/redraw)))
 
-      ;; SI NO EXISTE: Crear ventana nueva
+      ;; If missing: create a new window
       (let [state-atom (atom new-state)
             applet (q/sketch
                     :title full-title
                     :size [width height]
-                    ;; ELIMINADO: (q/no-loop)
+                    ;; Removed: (q/no-loop)
                     :setup (fn [] nil)
                     :draw (fn [] (draw-plot @state-atom)))]
-        (println "Creando nueva ventana:" id)
+        (println "Creating new window:" id)
         (swap! open-plots assoc id {:applet applet :state-atom state-atom}))))
   nil)
 
-(defn save-plot
+(defn- save-plot
+  "Render `analysis` to an image at `path` using Quil.
+
+  Options: `:width`, `:height`, `:start-n`, `:end-n`, and `:metric`."
   [analysis path & {:keys [width height start-n end-n metric]
                     :or {width 1200 height 600
                          start-n 0
@@ -618,21 +695,22 @@
 
 ;;;;;;;;;;;;;;;;;;
 ;; * Seeds
-;; Farthest point sampling: encontrar series muy distintas con los mismo params
+;; Farthest-point sampling: find very different series with the same params
 ;;;;;;;;;;;;;;;;;;
 
-(defn seed->features
-  "Genera la serie desde la semilla, la analiza, y devuelve la huella
-   temporal: un vector con las desviaciones en cents para los primeros 
-   N pasos después del tramo inicial. Devuelve nil si la semilla es 
-   inválida (ceros o coeficiente dominante nulo)."
+(defn- seed->features
+  "Return an N-step deviation fingerprint for a seed, or nil when the seed is
+  invalid.
+
+  An invalid seed is shorter than the recurrence's maximum lag or contains zero.
+  The fingerprint consists of the cents deviations after the initial `k` terms."
   [params seed N]
   (try
     (let [k (apply max (keys params))
           _ (when (< (count seed) k)
-              (throw (ex-info "seed demasiado corta" {})))
+              (throw (ex-info "seed is too short" {})))
           _ (when (some zero? seed)
-              (throw (ex-info "seed contiene ceros" {})))
+              (throw (ex-info "seed contains zeros" {})))
           series (->> (meru.rs/gen-recurrent-series {:params params :seed seed})
                       (take (+ N k 1)))
           analysis (exact-root-contributions params series)]
@@ -642,7 +720,9 @@
            (mapv (fn [step] (double (or (:deviation-cents step) 0.0))))))
     (catch Exception _ nil)))
 
-(defn euclidean-dist [v1 v2]
+(defn- euclidean-dist
+  "Euclidean distance between two numeric vectors `v1` and `v2`."
+  [v1 v2]
   (Math/sqrt
    (reduce + (map (fn [a b]
                     (let [d (- a b)]
@@ -650,23 +730,19 @@
                   v1 v2))))
 
 ;; ============================================================
-;; 3. Función principal: buscar semillas distintas a una referencia
+;; 3. Main function: find seeds different from a reference
 ;; ============================================================
 
 (defn find-different-seeds
-  "Dada una semilla de referencia y un pool de candidatas, devuelve las k
-   semillas cuyas evoluciones temporales (wobble en cents) son más distintas
-   a la referencia.
+  "Return up to `k` candidate seeds whose N-step deviation fingerprints are
+  farthest from `reference-seed` in Euclidean distance.
 
-   Argumentos:
-     params          — fórmula de recurrencia {3 1.0, 2 1.0}
-     reference-seed  — tu semilla actual, p. ej. [1 1 1]
-     candidate-pool  — colección de semillas candidatas
-     N               — longitud de la huella (cuántos pasos analizar)
-     k               — cuántas semillas diferentes devolver"
+  `params` is a recurrence coefficient map, `candidate-pool` is a collection of
+  seeds, `N` is the fingerprint length, and `k` is the number of seeds to return.
+  Invalid candidates are ignored; an invalid reference seed throws."
   [params reference-seed candidate-pool N k]
   (let [ref-features (or (seed->features params reference-seed N)
-                         (throw (ex-info "Semilla de referencia inválida"
+                         (throw (ex-info "Invalid reference seed"
                                          {:seed reference-seed})))
         candidates (->> candidate-pool
                         (remove #(= % reference-seed))
@@ -683,23 +759,23 @@
 
 (comment
 
-  ;; 1. Define la fórmula y tu semilla de referencia
+  ;; 1. Define the formula and your reference seed
   (def params {3 1.0, 2 1.0})
-  (def mi-semilla [1 1 1])
+  (def my-seed [1 1 1])
 
-  ;; 2. Genera un pool de candidatos (ej. 3000 semillas aleatorias)
+  ;; 2. Generate a candidate pool (e.g. 3000 random seeds)
   (def k (apply max (keys params)))
   (def pool
     (repeatedly 3000 #(vec (repeatedly k (fn [] (- (rand-int 30) 5))))))
 
-  ;; 3. Encuentra las 5 semillas más diferentes en su evolución temporal
-  ;; (usando una huella de 100 pasos)
-  (def semillas-diferentes (find-different-seeds params mi-semilla pool 100 5))
+  ;; 3. Find the 5 seeds whose temporal evolution is most different
+  ;; (using a 100-step fingerprint)
+  (def different-seeds (find-different-seeds params my-seed pool 100 5))
 
-  (println "Semillas encontradas:" semillas-diferentes)
+  (println "Seeds found:" different-seeds)
 
-  ;; Visualizar comparativamente
-  (doseq [[i seed] (map-indexed (fn [i s] [(inc i) s]) semillas-diferentes)]
+  ;; Visualize comparatively
+  (doseq [[i seed] (map-indexed (fn [i s] [(inc i) s]) different-seeds)]
     (let [series (->> (meru.rs/gen-recurrent-series {:params params :seed seed})
                       (take 30))
           analysis (exact-root-contributions params series)]
@@ -707,16 +783,18 @@
                  :id (keyword (str "cmp-" i))
                  :start-n 8
                  :end-n 20
-                 :title (str (if (zero? i) "REFERENCIA: " "DIFERENTE: ") seed)))))
+                 :title (str (if (zero? i) "REFERENCE: " "DIFFERENT: ") seed)))))
 
 ;; ============================================================
-;; 3. Farthest-Point Sampling (algoritmo greedy MaxMin)
+;; 3. Farthest-point sampling (greedy MaxMin algorithm)
 ;; ============================================================
 
-(defn farthest-point-sampling
-  "Dada una lista de items con :features, elige k items maximamente
-   separados según dist-fn. Empieza por el item 0 (puedes aleatorizar
-   el pool antes de pasarlo para variar el punto de partida)."
+(defn- farthest-point-sampling
+  "Choose `k` items from `items` with maximally separated `:features`, using
+  farthest-point sampling.
+
+  Starts with the first item, so shuffle the input to vary the result. `dist-fn`
+  receives two feature vectors."
   [items dist-fn k]
   (let [items (vec items)
         n (count items)]
@@ -738,19 +816,15 @@
               (recur (conj chosen next-idx) new-min))))))))
 
 ;; ============================================================
-;; 4. Función principal: buscar un conjunto de semillas diferentes
+;; 4. Main function: find a diverse set of seeds
 ;; ============================================================
 
 (defn find-diverse-seeds
-  "Dado un pool de semillas candidatas, devuelve k semillas cuyas 
-   evoluciones temporales (wobble en cents) son maximamente distintas 
-   entre sí.
+  "Return `k` valid seeds from `seed-pool` whose N-step deviation fingerprints
+  are maximally separated from each other.
 
-   Argumentos:
-     params    — fórmula de recurrencia {3 1.0, 2 1.0}
-     seed-pool — colección de semillas candidatas
-     N         — longitud de la huella (cuántos pasos analizar)
-     k         — cuántas semillas devolver"
+  `params` is a recurrence coefficient map, `seed-pool` is a collection of
+  seeds, `N` is the fingerprint length, and `k` is the number of seeds to return."
   [params seed-pool N k]
   (let [candidates (->> seed-pool
                         (keep (fn [seed]
@@ -763,16 +837,16 @@
   (def params {13 1.0, 4 3.0})
   (def k (apply max (keys params)))
 
-  ;; Genera un pool de 3000 candidatos aleatorios
+  ;; Generate a pool of 3000 random candidates
   (def pool
     (repeatedly 3000 #(vec (repeatedly k (fn [] (- (rand-int 30) 5))))))
 
-  ;; Encuentra 6 semillas con evoluciones temporales mutuamente distintas
-  (def semillas-diversas (find-diverse-seeds params pool 100 6))
+  ;; Find 6 seeds with mutually distinct temporal evolutions
+  (def diverse-seeds (find-diverse-seeds params pool 100 6))
 
-  (println "Semillas diversas:" semillas-diversas)
+  (println "Diverse seeds:" diverse-seeds)
 
-  (doseq [[i seed] (map-indexed (fn [i s] [(inc i) s]) semillas-diversas)]
+  (doseq [[i seed] (map-indexed (fn [i s] [(inc i) s]) diverse-seeds)]
     (let [series (->> (meru.rs/gen-recurrent-series {:params params :seed seed})
                       (take 30))
           analysis (exact-root-contributions params series)]
@@ -780,18 +854,20 @@
                  :id (keyword (str "cmp-" i))
                  :start-n 9
                  :end-n 25
-                 :title (str (if (zero? i) "REFERENCIA: " "DIFERENTE: ") seed)))))
+                 :title (str (if (zero? i) "REFERENCE: " "DIFFERENT: ") seed)))))
 
 ;;;;;;;;;;;;;;;;;;
 ;; * Polynomial siblings
 ;;;;;;;;;;;;;;;;;;
 
-(defn recurrence->polynomial [lag-coeff-map]
-  (let [a (apply max (keys lag-coeff-map))
-        init (vec (concat [1.0] (repeat a 0.0)))]
-    (reduce-kv (fn [c lag coeff] (update c lag - coeff)) init lag-coeff-map)))
+(defn- polynomial->recurrence
+  "Convert descending polynomial coefficients into a `{lag coefficient}`
+  recurrence map.
 
-(defn polynomial->recurrence [P]
+  The leading coefficient is assumed to be 1 and omitted; recurrence
+  coefficients are the negated polynomial coefficients. For example,
+  `[1 0 -1 -1]` becomes `{2 1, 3 1}`."
+  [P]
   (let [a (dec (count P))]
     (->> (range 1 (inc a))
          (filter #(not (zero? (nth P %))))
@@ -799,13 +875,14 @@
          (into {}))))
 
 ;; ============================================================
-;; 2. Potencias de alpha mod P_base (coordenadas en Z[alpha])
+;; 2. Powers of alpha mod P_base (coordinates in Z[alpha])
 ;; ============================================================
 
-(defn compute-power-vectors
-  "Devuelve [vec_0, vec_1, ..., vec_max-N] donde vec_k son las coordenadas
-   de alpha^k en la base [1, alpha, alpha^2, ..., alpha^{a-1}] (a = grado).
-   P_base debe ser mónico, orden descendente: [1, p_1, ..., p_a]."
+(defn- compute-power-vectors
+  "Return coordinate vectors for alpha^0 through alpha^max-N in the basis
+  [1, alpha, ..., alpha^(a-1)], where `a` is the degree of `P_base`.
+
+  `P_base` must be monic and in descending coefficient order."
   [P_base max-N]
   (let [a (dec (count P_base))
         ;; alpha^a = -p_a - p_{a-1}*alpha - ... - p_1*alpha^{a-1}
@@ -827,10 +904,16 @@
           (recur (conj vecs (multiply-by-alpha (peek vecs))) (inc k)))))))
 
 ;; ============================================================
-;; 3. Búsqueda de hermanas en tiempo polinomial
+;; 3. Sister search in polynomial time
 ;; ============================================================
 
 (defn find-2-term-sisters
+  "Find two-term recurrences whose characteristic polynomial is a multiple of
+  `P_base`.
+
+  Returns a seq of maps with `:N`, `:m`, `:A`, `:B`, and `:recurrence`, where
+  the characteristic polynomial is `x^N - B*x^m - A` and `:recurrence` is
+  `{N A, (- N m) B}`."
   [P_base max-N]
   (let [a (dec (count P_base))
         vecs (compute-power-vectors P_base max-N)
@@ -863,7 +946,7 @@
 
 (comment
 
-  (def base {3 1.0, 2 1.0})             ; Número Plástico
+  (def base {3 1.0, 2 1.0})             ; Plastic number
   (def P (recurrence->polynomial base)) ; [1 0 -1 -1]
 
   ;; TODO: seems like this is missing some polynomials
