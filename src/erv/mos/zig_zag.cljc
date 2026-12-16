@@ -1,65 +1,68 @@
 (ns erv.mos.zig-zag
-  #?(:cljs   (:refer-clojure :exclude [> >= < <= = + - * /  -compare compare numerator denominator integer?
-                                       mod rem quot even? odd? pos? zero? inc]))
   (:require
-   #?(:cljs [com.gfredericks.exact :as e :refer [+ - / <=]])
-   [erv.utils.core :refer [decompose-ratio]]))
-(do
-  (defn pattern-1-over-x
-    [max-zig-zags x]
-    (let [x (/ (Math/log x) (Math/log 2))
-          x (/ 1 x)]
-      (->> (range max-zig-zags)
-           (reduce (fn [acc _]
-                     (let [x (last acc)
-                           x (- x (int x))
-                           x (/ 1 x)]
-                       (conj acc x)))
-                   [x])
-           #_(filter #(>= % 1)))
-      #_(log2 x)))
+   [com.gfredericks.exact :as e]
+   [erv.utils.core :refer [decompose-ratio]]
+   [erv.utils.exact :as exact.utils]))
+
+(defn pattern-1-over-x
+  [max-zig-zags x]
+  (let [x (double (exact.utils/->native x))
+        x (/ (Math/log x) (Math/log 2))
+        x (/ 1 x)]
+    (->> (range max-zig-zags)
+         (reduce (fn [acc _]
+                   (let [x (last acc)
+                         x (- x (int x))
+                         x (/ 1 x)]
+                     (conj acc x)))
+                 [x])
+         #_(filter #(>= % 1)))
+    #_(log2 x)))
+
+(comment
   (pattern-1-over-x 10 11/8))
 
-(do
-  (defn mediant
-    [start-r end-r]
-    (let [sr (decompose-ratio start-r)
-          er (decompose-ratio end-r)]
+(defn mediant
+  [start-r end-r]
+  (let [sr (decompose-ratio start-r)
+        er (decompose-ratio end-r)]
+    (e// (e/+ (:numer sr)
+              (:numer er))
+         (e/+ (:denom sr)
+              (:denom er)))))
 
-      (/ (+ (:numer sr)
-            (:numer er))
-         (+ (:denom sr)
-            (:denom er)))))
-
+(comment
   (mediant 1/2 0))
 
-(do
-  (defn z
-    [start-r end-r steps]
-    (reduce (fn [acc _]
-              (conj acc (mediant (last acc) end-r)))
-            [start-r]
-            (range steps)))
+(defn z
+  [start-r end-r steps]
+  (reduce (fn [acc _]
+            (conj acc (mediant (last acc) end-r)))
+          [start-r]
+          (range steps)))
+
+(comment
   (z 1 0 3))
 
-(do
-  (defn zig-zag
-    [max-zig-zags x]
-    (let [step-pattern (pattern-1-over-x max-zig-zags x)]
-      (->> step-pattern
-           (reduce (fn [acc steps]
+(defn zig-zag
+  [max-zig-zags x]
+  (let [step-pattern (pattern-1-over-x max-zig-zags x)]
+    (->> step-pattern
+         (reduce (fn [acc steps]
+                   (concat acc
+                           (drop 1 (z (last acc)
+                                      (first (take-last 2 acc))
+                                      (int steps)))))
+                 [(exact.utils/->exact 0) (exact.utils/->exact 1)])
+         (drop 1))))
 
-                     (concat acc
-                             (drop 1 (z (last acc)
-                                        (first (take-last 2 acc))
-                                        (int steps)))))
-                   [0 1])
-           (drop 1))))
-  (zig-zag 2 5/4))
-(->> (zig-zag 2 5/4)
-     flatten
-     (map (comp :denom decompose-ratio))
-     (drop 1))
+(comment
+  (zig-zag 2 5/4)
+
+  (->> (zig-zag 2 5/4)
+       flatten
+       (map (comp :denom decompose-ratio))
+       (drop 1)))
 
 (defn mos-sizes
   [ratio & {:keys [max-zig-zags
@@ -68,12 +71,11 @@
                  max-len 100}}]
   (->> (zig-zag max-zig-zags ratio)
        flatten
-       (map (comp :denom decompose-ratio))
+       (map (comp exact.utils/->native :denom decompose-ratio))
        (drop 1)
        (take-while #(<= % max-len))))
 
 (comment
-  (pattern-1-over-x 10 11/8)
   (mos-sizes 12071/5000)
   (mos-sizes 11461/10000)
   (mos-sizes 11/4)

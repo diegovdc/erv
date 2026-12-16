@@ -74,11 +74,12 @@
    (let [gen* (cond (int? gen) (#?(:clj bigint :cljs e/native->integer) gen)
                     (#?(:clj rational? :cljs e/ratio?) gen) gen
                     :else (rationalize gen))
-         gen-seq (reductions * (repeat gen*))
          period (exact.utils/->exact period)
+         gen* (period-reduce period gen*)
+         gen-seq (reductions * (repeat gen*))
          sizes* (->> (or sizes
                          (->> {:max-zig-zags 100}
-                              (mos-sizes gen)
+                              (mos-sizes gen*)
                               dedupe
                               (take-while #(<= % max-len)))
                          (range 1 (inc max-len))))

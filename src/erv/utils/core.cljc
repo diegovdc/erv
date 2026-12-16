@@ -186,7 +186,8 @@
       :clj
       (cond
         (intish? ratio) {:numer ratio :denom 1}
-        (ratio? ratio) {:numer (numerator ratio) :denom (denominator ratio)}))))
+        (ratio? ratio) {:numer (bigint (numerator ratio))
+                        :denom (bigint (denominator ratio))}))))
 (comment
   (decompose-ratio 21/16))
 
