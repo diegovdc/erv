@@ -78,7 +78,8 @@
          gen* (period-reduce period gen*)
          gen-seq (reductions * (repeat gen*))
          sizes* (->> (or sizes
-                         (->> {:max-zig-zags 100}
+                         (->> {:max-zig-zags 100
+                               :period period}
                               (mos-sizes gen*)
                               dedupe
                               (take-while #(<= % max-len)))

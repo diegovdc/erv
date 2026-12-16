@@ -5,9 +5,10 @@
    [erv.utils.exact :as exact.utils]))
 
 (defn pattern-1-over-x
-  [max-zig-zags x]
+  [max-zig-zags x & {:keys [period] :or {period 2}}]
   (let [x (double (exact.utils/->native x))
-        x (/ (Math/log x) (Math/log 2))
+        period (double (exact.utils/->native period))
+        x (/ (Math/log x) (Math/log period))
         x (/ 1 x)]
     (->> (range max-zig-zags)
          (reduce (fn [acc _]
@@ -45,8 +46,8 @@
   (z 1 0 3))
 
 (defn zig-zag
-  [max-zig-zags x]
-  (let [step-pattern (pattern-1-over-x max-zig-zags x)]
+  [max-zig-zags x & {:keys [period] :or {period 2}}]
+  (let [step-pattern (pattern-1-over-x max-zig-zags x {:period period})]
     (->> step-pattern
          (reduce (fn [acc steps]
                    (concat acc
@@ -66,10 +67,12 @@
 
 (defn mos-sizes
   [ratio & {:keys [max-zig-zags
-                   max-len]
+                   max-len
+                   period]
             :or {max-zig-zags 5
-                 max-len 100}}]
-  (->> (zig-zag max-zig-zags ratio)
+                 max-len 100
+                 period 2}}]
+  (->> (zig-zag max-zig-zags ratio {:period period})
        flatten
        (map (comp exact.utils/->native :denom decompose-ratio))
        (drop 1)
