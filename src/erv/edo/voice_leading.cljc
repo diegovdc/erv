@@ -225,12 +225,12 @@
                                    (recur))))))]
     (doseq [[i chan] (map-indexed vector chans)]
       (make-loop i chan))
-    (a/>!! (nth chans 0)
-           [{:chord  initial-chord-degs
-             :degree (->> initial-chord-degs
-                          (map #(mod % scale-size))
-                          set
-                          chord->degree*)}])
+    (#?(:clj  a/>!! :cljs a/put!) (nth chans 0)
+                                  [{:chord  initial-chord-degs
+                                    :degree (->> initial-chord-degs
+                                                 (map #(mod % scale-size))
+                                                 set
+                                                 chord->degree*)}])
     (a/close! (nth chans 0))
     (swap! pending-count inc)
     {:atom/progressions    progressions
