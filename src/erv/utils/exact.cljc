@@ -35,14 +35,36 @@
              :else (throw (ex-info "Don't know how to turn value into `exact` instance"
                                    {:value x})))))
 
+#?(:cljs
+   (defn- exact-integer->mantissa-exponent
+     [n]
+     (let [s (e/integer->string n)
+           negative? (str/starts-with? s "-")
+           digits (if negative? (subs s 1) s)
+           len (count digits)
+           keep (min 15 len)
+           mantissa (js/parseFloat (subs digits 0 keep))]
+       [(if negative? -1 1) mantissa (- len keep)])))
+
 (defn exact-ratio->number
+  "Convert an exact ratio to a native double.
+
+  ClojureScript uses scaled 15-digit mantissas so exact ratios whose numerator
+  and denominator exceed the safe-integer range still convert without overflow."
   [eratio]
-  (/ (-> eratio
-         e/numerator
-         e/integer->native)
-     (-> eratio
-         e/denominator
-         e/integer->native)))
+  #?(:clj (/ (-> eratio
+                 e/numerator
+                 e/integer->native)
+             (-> eratio
+                 e/denominator
+                 e/integer->native))
+     :cljs (let [[n-sign n-mantissa n-exp]
+                 (exact-integer->mantissa-exponent (e/numerator eratio))
+                 [d-sign d-mantissa d-exp]
+                 (exact-integer->mantissa-exponent (e/denominator eratio))]
+             (* (* n-sign d-sign)
+                (/ n-mantissa d-mantissa)
+                (pow 10 (- n-exp d-exp))))))
 
 #_(exact-ratio->number (e// (e/native->integer 2)
                             (e/native->integer 3)))

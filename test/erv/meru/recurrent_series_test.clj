@@ -30,3 +30,10 @@
                                               :i2 3
                                               :f (fn [a b] (+ a b))})
                    (select-keys [:convergence-double :convergence :convergence-index :series]))))))))
+
+(deftest gen-recurrent-series-test
+  (is (= [1 1 11 111 1121]
+         (take 5 (subject/gen-recurrent-series
+                  {:seed [1 1]
+                   :params {1 10, 2 1}
+                   :max-len 2})))))

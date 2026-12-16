@@ -62,7 +62,11 @@
         preset-config (get scale-formulas formula)
         config* (or preset-config config)
         seed*  (mapv #?(:clj bigint :cljs js/BigInt) seed)
-        h* (partial h (seq params))
+        params* #?(:clj params
+                    :cljs (into {} (map (fn [[lag coeff]]
+                                          [lag (js/BigInt coeff)]))
+                                params))
+        h* (partial h (seq params*))
         series (loop [seq* seed*
                       loop-count 0]
                  (let [seq** (h* seq*)]

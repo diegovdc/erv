@@ -133,3 +133,27 @@
                  :bounded-ratio "428345379361/250000000000",
                  :bounding-period "2"})}
              (last result))))))
+
+(deftest gen->mos-ratios-large-exact-test
+  (let [result (vec (gen->mos-ratios (exact.utils/parse-ratio "3/2") 2 {:max-len 100}))
+        last-meta (:meta (last result))]
+    (is (= [2 3 5 7 12 17 29 41 53 94]
+           (mapv #(-> % :meta :size) result)))
+    (is (= "36893488147419103232/36472996377170786403"
+           (exact.utils/exact->string (last (:intervals/ratios last-meta)))))
+    (is (every? js/isFinite (:intervals/cents last-meta)))))
+
+(deftest gen->mos-ratios-huge-generator-test
+  (let [digits (apply str (repeat 400 "0"))
+        gen (exact.utils/parse-ratio (str "3" digits "1/2" digits))
+        result (vec (gen->mos-ratios gen 2 {:sizes [2]}))
+        meta* (:meta (first result))
+        large-ratio (second (:intervals/ratios meta*))]
+    (is (= 2 (:size meta*)))
+    (is (> (count (exact.utils/exact->string large-ratio)) 300))
+    (is (every? js/isFinite (:intervals/cents meta*)))
+    (is (every? js/isFinite
+                [(:mos/s.cents meta*)
+                 (:mos/L.cents meta*)
+                 (:mos/sL-ratio.cents meta*)
+                 (:mos/sL-ratio.float meta*)]))))
