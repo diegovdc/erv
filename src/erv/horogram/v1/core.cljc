@@ -1,0 +1,489 @@
+(ns erv.horogram.v1.core
+  "Single-sector horogram rendering.
+
+  A horogram is drawn from a vector of scale-data maps, each of which is shaped
+  like the data returned by `erv.cps.core/make` or one element of
+  `erv.mos.v3.core/gen->mos-ratios`: `{:meta {...} :scale [...]}`. Each scale
+  becomes one ring of angular intervals."
+  (:require [erv.utils.conversions :as convo]
+            [erv.utils.core :refer [round2]]
+            [erv.utils.exact :as exact]
+            [quil.core :as q :include-macros true]
+            [com.gfredericks.exact :as e]))
+
+(defonce horograms
+  (atom {}))
+
+(defn draw-sector
+  [cx cy inner-r outer-r start-angle end-angle color]
+  (let [end-adjusted (if (< end-angle start-angle)
+                       (+ end-angle (* 2 Math/PI))
+                       end-angle)
+        steps 30]
+    (q/push-style)
+    (apply q/fill color)
+    (q/stroke 255)
+    (q/stroke-weight 0.5)
+    (q/begin-shape)
+    (q/vertex (+ cx (* inner-r (q/cos start-angle)))
+              (+ cy (* inner-r (q/sin start-angle))))
+    (doseq [i (range (inc steps))]
+      (let [theta (+ start-angle (* (/ i steps) (- end-adjusted start-angle)))
+            x (+ cx (* outer-r (q/cos theta)))
+            y (+ cy (* outer-r (q/sin theta)))]
+        (q/vertex x y)))
+    (doseq [i (range (inc steps))]
+      (let [theta (- end-adjusted (* (/ i steps) (- end-adjusted start-angle)))
+            x (+ cx (* inner-r (q/cos theta)))
+            y (+ cy (* inner-r (q/sin theta)))]
+        (q/vertex x y)))
+    (q/end-shape :close)
+    (q/pop-style)))
+
+(defn draw-segment-lines [cx cy inner-r outer-r
+                          {:keys [start-angle end-angle]
+                           :as _interval-data}]
+  ;; Draw white radial lines at the start and end angles for clarity
+  (q/stroke 255)
+  (q/stroke-weight 1)
+  (q/line (+ cx (* inner-r (q/cos start-angle)))
+          (+ cy (* inner-r (q/sin start-angle)))
+          (+ cx (* outer-r (q/cos start-angle)))
+          (+ cy (* outer-r (q/sin start-angle))))
+  (q/line (+ cx (* inner-r (q/cos end-angle)))
+          (+ cy (* inner-r (q/sin end-angle)))
+          (+ cx (* outer-r (q/cos end-angle)))
+          (+ cy (* outer-r (q/sin end-angle)))))
+
+(defn ratio->radians
+  ([ratio] (ratio->radians ratio 2))
+  ([ratio period-ratio]
+   (q/radians (- (* 360 (/ (convo/ratio->cents ratio)
+                           (convo/ratio->cents period-ratio))) 90))))
+
+(defn draw-segment
+  [cx cy inner-r outer-r {:keys [start-angle end-angle color]
+                          :as _interval-data}]
+  (draw-sector cx cy inner-r outer-r start-angle end-angle color))
+
+(defn- ratio<
+  [a b]
+  #?(:clj (< a b)
+     :cljs (if (and (exact/exact? a) (exact/exact? b))
+             (e/< a b)
+             (< (exact/->native a) (exact/->native b)))))
+
+(defn- ratio-interval
+  [a b]
+  #?(:clj (/ b a)
+     :cljs (if (and (exact/exact? a) (exact/exact? b))
+             (e// b a)
+             (/ (exact/->native b) (exact/->native a)))))
+
+(defn- ratio-times
+  [a b]
+  #?(:clj (* a b)
+     :cljs (cond
+             (and (exact/exact? a) (exact/exact? b)) (e/* a b)
+             (exact/exact? a) (if (int? b)
+                                (e/* a (exact/->exact b))
+                                (* (exact/->native a) (exact/->native b)))
+             :else (* (exact/->native a) (exact/->native b)))))
+
+(defn maybe-round-interval
+  [interval*]
+  (if (exact/exact? interval*)
+    interval*
+    (round2 5 interval*)))
+
+(defn scale->intervals-data
+  [period scale]
+  (->> (concat scale
+               [(first scale)])
+       (partition 2 1)
+       (mapv (fn [[a b]]
+               (let [start-ratio (:bounded-ratio a)
+                     end-ratio (:bounded-ratio b)
+                     end-ratio* (if (ratio< end-ratio start-ratio)
+                                  (ratio-times end-ratio period)
+                                  end-ratio)]
+                 {:start-note a
+                  :end-note b
+                  :start-ratio start-ratio
+                  :end-ratio end-ratio
+                  :interval (maybe-round-interval
+                             (ratio-interval start-ratio end-ratio*))
+                  :start-angle (ratio->radians start-ratio period)
+                  :end-angle   (ratio->radians end-ratio period)})))))
+
+(def ^:private default-interval-colors
+  [[255 135 60] [0 140 255] [0 190 190] [255 80 150]
+   [0 180 80] [190 60 220] [230 200 0] [140 200 60]])
+
+(defn add-interval-colors
+  "Assign deterministic colors to distinct interval sizes.
+
+  A two-interval scale uses the first two colors (small and large); additional
+  interval sizes get extra palette colors rather than black."
+  [intervals-data]
+  (let [interval->color (->> intervals-data
+                             (mapv :interval)
+                             set
+                             (sort-by convo/ratio->cents)
+                             (map-indexed (fn [i size]
+                                            [size (nth default-interval-colors
+                                                       (mod i (count default-interval-colors)))]))
+                             (into {}))]
+    (mapv
+     (fn [{:keys [interval] :as data}]
+       (assoc data :color (interval->color interval)))
+     intervals-data)))
+
+(defn draw-ring
+  [cx cy inner-r outer-r period scale]
+  (let [intervals-data (-> (scale->intervals-data period scale)
+                           add-interval-colors)]
+    (doseq [interval-data intervals-data]
+      (draw-segment cx cy inner-r outer-r interval-data))
+    (doseq [interval-data intervals-data]
+      (draw-segment-lines cx cy inner-r outer-r interval-data))))
+
+(defn draw-ring-labels [x y label]
+  (q/fill [0 0 0]) ; white text
+  (q/text-size 20)
+  (q/text-align :left :center) ; maybe align so it's centered vertically and right-aligned to the offset line
+  (q/text label x y))
+
+(defn- scale-period
+  [scale-data]
+  (or (get-in scale-data [:meta :period])
+      (get-in scale-data [:meta :edo/period])
+      2))
+
+(defn- normalize-rings
+  "Accept either `:scales` (a vector of scales) or `:scale-data` (a vector of
+  scale-data maps) and return rings with their effective periods."
+  [{:keys [scales scale-data period]}]
+  (let [scale-data (if (map? scale-data) [scale-data] scale-data)]
+    (cond
+      (seq scales)
+      (mapv (fn [scale]
+              {:scale scale
+               :scale-data scale
+               :period (or period 2)})
+            scales)
+
+      (seq scale-data)
+      (mapv (fn [data]
+              {:scale (:scale data)
+               :scale-data data
+               :period (or period (scale-period data) 2)})
+            scale-data)
+
+      :else [])))
+
+(defn- horogram-layout
+  [rings width height]
+  (let [cx (/ width 2)
+        cy (/ height 2)
+        radius (min cx cy)
+        ring-width (max 1 (min 40 (/ (- radius 10) (inc (count rings)))))]
+    {:cx cx :cy cy :ring-width ring-width}))
+
+(defn draw
+  "Draw a horogram from its state map.
+
+  The radius is derived from the current Quil canvas width and height, so the
+  same drawing function works for resizable windows."
+  [{:keys [rings] :as state}]
+  (q/background 0)
+  (let [rings (or rings (normalize-rings state))
+        {:keys [cx cy ring-width]} (horogram-layout rings (q/width) (q/height))]
+    (doseq [[i {:keys [scale period]}] (map-indexed vector rings)]
+      (let [ring-period (or period 2)
+            inner-r (* ring-width (inc i))
+            outer-r (+ inner-r ring-width)]
+        (draw-ring cx cy inner-r outer-r ring-period scale)
+        (draw-ring-labels (+ 5 cx)
+                          (- cy inner-r (/ ring-width 2))
+                          (str (count scale)))))
+    ;; Reference point at the center.
+    (q/stroke 255 255 255)
+    (q/stroke-weight 3)
+    (q/point cx cy)))
+
+(defn- horogram-title
+  [id title]
+  (or title
+      (when id
+        (if (or (keyword? id) (symbol? id))
+          (name id)
+          (str id)))
+      "horogram"))
+
+(defn- horogram-state
+  [{:keys [id title scale-data scales rings period width height
+           on-click on-right-click on-rigt-click]}]
+  {:id id
+   :title title
+   :rings (or rings
+              (normalize-rings {:scales scales
+                                :scale-data scale-data
+                                :period period}))
+   :width width
+   :height height
+   :on-click on-click
+   :on-right-click (or on-right-click on-rigt-click)})
+
+(defn- request-redraw!
+  [applet]
+  (q/with-sketch applet
+    (q/redraw)))
+
+(defn- set-window-title!
+  [applet title]
+  #?(:clj (try
+            (.setTitle (.getSurface applet) title)
+            (catch Exception _ nil))
+     :cljs nil))
+
+(defn- draw-state!
+  [state-atom]
+  (let [{:keys [save-path] :as state} @state-atom]
+    (draw state)
+    (when save-path
+      (q/save save-path)
+      (swap! state-atom dissoc :save-path))))
+
+(defn- ring-hit
+  [rings width height x y]
+  (let [layout (horogram-layout rings width height)
+        {:keys [cx cy ring-width]} layout
+        dx (- x cx)
+        dy (- y cy)
+        distance (Math/sqrt (+ (* dx dx) (* dy dy)))]
+    (some (fn [i]
+            (let [inner-r (* ring-width (inc i))
+                  outer-r (+ inner-r ring-width)]
+              (when (and (>= distance inner-r) (<= distance outer-r))
+                {:ring-index i
+                 :ring (nth rings i)
+                 :layout layout})))
+          (range (count rings)))))
+
+(defn- normalize-angle
+  [theta]
+  (if (< theta (- (/ Math/PI 2)))
+    (+ theta (* 2 Math/PI))
+    theta))
+
+(defn- cell-hit
+  [ring layout x y]
+  (let [{:keys [cx cy]} layout
+        theta (normalize-angle (Math/atan2 (- y cy) (- x cx)))
+        intervals (scale->intervals-data (:period ring) (:scale ring))]
+    (some (fn [[i interval]]
+            (let [start (:start-angle interval)
+                  end (:end-angle interval)
+                  end (if (< end start) (+ end (* 2 Math/PI)) end)]
+              (when (and (>= theta start) (< theta end))
+                {:cell-index i
+                 :interval interval})))
+          (map-indexed vector intervals))))
+
+(defn- handle-click-at!
+  [{:keys [rings on-click on-right-click]} width height x y button]
+  (when-let [{:keys [ring-index ring layout]}
+             (ring-hit rings width height x y)]
+    (case button
+      :right (when on-right-click
+               (on-right-click {:index ring-index
+                                :scale-data (:scale-data ring)}))
+      :left (when on-click
+              (when-let [{:keys [cell-index interval]}
+                         (cell-hit ring layout x y)]
+                (on-click {:index ring-index
+                           :scale-data (:scale-data ring)
+                           :note (:start-note interval)
+                           :cell-index cell-index})))
+      nil)))
+
+(defn- handle-click!
+  [state-atom button]
+  (handle-click-at! @state-atom
+                    (q/width) (q/height)
+                    (q/mouse-x) (q/mouse-y)
+                    button))
+
+(defn draw-horogram
+  "Create or update a horogram sketch and return its state atom.
+
+  `:scales` is a vector of scales (each a sequence of degree maps, for example
+  the `:scale` values from `gen->mos-ratios`). `:scale-data` is an alternative
+  vector of scale-data maps. Each scale becomes a ring. With `:scale-data`, the
+  metadata's `:period` (or `:edo/period`) supplies the default period.
+
+  Options:
+    :id          registry key; defaults to `::horogram`
+    :scales      vector of scales
+    :scale-data  alternative vector of scale-data maps
+    :period      optional period override for all rings
+    :title       optional override; defaults to the id's name, or \"horogram\"
+    :width       initial canvas width (default 800)
+    :height      initial canvas height (default 800)
+    :frame-rate  draw loop rate (default 1)
+    :on-click       left-click callback on a cell; receives
+                    {:index :scale-data :note :cell-index}
+    :on-right-click right-click callback on a ring; receives
+                    {:index :scale-data}
+    :on-rigt-click  alias for :on-right-click
+    :on-close       callback invoked after the sketch closes
+    :host           ClojureScript canvas host element or id
+
+  Existing sketches are reused by `:id`; their state atom is updated and a
+  redraw is requested."
+  [{:keys [id scale-data scales period title width height frame-rate on-close host
+           on-click on-right-click on-rigt-click]
+    :or {width 800 height 800 frame-rate 1 on-close (fn [])}}]
+  (let [id (or id ::horogram)
+        title (horogram-title id title)
+        state (horogram-state {:id id
+                               :title title
+                               :scale-data scale-data
+                               :scales scales
+                               :period period
+                               :width width
+                               :height height
+                               :on-click on-click
+                               :on-right-click on-right-click
+                               :on-rigt-click on-rigt-click})
+        existing (get @horograms id)
+        previous-title (some-> (:data-atom existing) deref :title)
+        pressed-button (atom nil)
+        data-atom (if existing
+                    (do
+                      (reset! (:data-atom existing) state)
+                      (:data-atom existing))
+                    (atom state))
+        applet (or (:applet existing)
+                   (q/sketch
+                    :title title
+                    :size [width height]
+                    :features [:resizable]
+                    :host host
+                    :settings (fn []
+                                (q/pixel-density 2)
+                                (q/smooth 8))
+                    :setup (fn []
+                             (q/frame-rate frame-rate))
+                    :draw (fn []
+                            (draw-state! data-atom))
+                    ;; Processing can reset mouseButton before mouseClicked
+                    ;; fires, so remember the button on press.
+                    :mouse-pressed (fn [& _]
+                                     (reset! pressed-button (q/mouse-button)))
+                    :mouse-clicked (fn [& _]
+                                     (handle-click! data-atom
+                                                    (or (q/mouse-button)
+                                                        @pressed-button)))
+                    :on-close (fn []
+                                (swap! horograms dissoc id)
+                                (on-close))))]
+    (when-not applet
+      (throw (ex-info "Could not create horogram sketch. In ClojureScript, :host is required."
+                      {:id id})))
+    (when-not existing
+      (swap! horograms assoc id {:data-atom data-atom
+                                 :applet applet}))
+    (when existing
+      (when (not= previous-title title)
+        (set-window-title! applet title))
+      (request-redraw! applet))
+    data-atom))
+
+(defn- save-image-one-shot
+  [{:keys [scale-data scales rings period width height id title]} path]
+  (let [rings (or rings
+                  (normalize-rings {:scales scales
+                                    :scale-data scale-data
+                                    :period period}))
+        width (or width 800)
+        height (or height 800)
+        title (horogram-title (or id ::horogram) title)
+        state {:rings rings}]
+    #?(:clj
+       (do
+         (q/sketch
+          :title title
+          :size [width height]
+          :settings (fn []
+                      (q/pixel-density 2)
+                      (q/smooth 8))
+          :setup (fn []
+                   (q/no-loop))
+          :draw (fn []
+                  (draw state)
+                  (q/save path)
+                  (q/exit)))
+         path)
+       :cljs
+       (throw (ex-info "One-shot image rendering is only supported on the JVM."
+                       {:path path})))))
+
+(defn- find-horogram-entry
+  [data-atom]
+  (some (fn [[_ entry]]
+          (when (identical? data-atom (:data-atom entry))
+            entry))
+        @horograms))
+
+(defn- ensure-parent-dirs!
+  [path]
+  #?(:clj
+     (when-let [parent (.getParentFile (java.io.File. path))]
+       (.mkdirs parent))
+     :cljs nil))
+
+(defn save-image
+  "Save a horogram image.
+
+  `(save-image horogram-atom path)` requests a save from the open horogram
+  sketch. The save is scheduled for the next draw.
+
+  `(save-image opts path)` creates a one-shot Quil sketch from the same options
+  accepted by `draw-horogram`, renders, saves, and exits. This form is supported
+  only on the JVM."
+  [horogram-or-opts path]
+  (ensure-parent-dirs! path)
+  (if (map? horogram-or-opts)
+    (save-image-one-shot horogram-or-opts path)
+    (let [data-atom horogram-or-opts
+          entry (find-horogram-entry data-atom)]
+      (if-let [applet (:applet entry)]
+        (do
+          (swap! data-atom assoc :save-path path)
+          (request-redraw! applet)
+          path)
+        (save-image-one-shot @data-atom path)))))
+
+(comment
+  (require '[erv.mos.mos :as mos]
+           '[erv.mos.v3.core :refer [gen->mos-ratios]]
+           '[erv.edo.core :as edo])
+
+  (def config {:id :phi-horogram
+               :period 2
+               :scales (->> 2
+                            (gen->mos-ratios (rationalize 1.618))
+                            (map :scale)
+                            (drop 1))
+               ;; left click on a cell
+               :on-click (fn [{:keys [index scale-data note]}]
+                           (println index scale-data note))
+               ;; right click on a ring
+               :on-rigt-click (fn [{:keys [index scale-data]}]
+                                (println index scale-data))})
+
+  (def horogram (draw-horogram config))
+  (save-image horogram "resources/horograms/phi-horogram.png")
+  (save-image {:scale-data [scale-data]} "resources/horograms/phi-horogram-one-shot.png"))

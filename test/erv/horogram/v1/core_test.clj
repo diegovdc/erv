@@ -1,0 +1,77 @@
+(ns erv.horogram.v1.core-test
+  (:require [clojure.test :refer [deftest is]]
+            [erv.horogram.v1.core :as subject]))
+
+(deftest scale->intervals-data-test
+  (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
+        intervals (subject/scale->intervals-data 2 scale)]
+    (is (= [3/2 4/3] (mapv :interval intervals)))
+    (is (= {:bounded-ratio 1} (:start-note (first intervals))))
+    (is (= {:bounded-ratio 3/2} (:end-note (first intervals))))))
+
+(deftest click-hit-test
+  (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
+        ring {:scale scale
+              :scale-data scale
+              :period 2}
+        layout {:cx 400 :cy 400 :ring-width 40}
+        hit (#'subject/cell-hit ring layout 460 400)
+        hit* (#'subject/cell-hit ring layout 340 400)]
+    (is (= 0 (:ring-index (#'subject/ring-hit [ring] 800 800 400 350))))
+    (is (nil? (#'subject/ring-hit [ring] 800 800 400 400)))
+    (is (= 0 (:cell-index hit)))
+    (is (= 1 (get-in hit [:interval :start-note :bounded-ratio])))
+    (is (= 1 (:cell-index hit*)))
+    (is (= 3/2 (get-in hit* [:interval :start-note :bounded-ratio])))))
+
+(deftest click-callback-test
+  (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
+        ring {:scale scale :scale-data scale :period 2}
+        calls (atom [])
+        callbacks {:rings [ring]
+                   :on-click #(swap! calls conj [:left %])
+                   :on-right-click #(swap! calls conj [:right %])}]
+    (#'subject/handle-click-at! callbacks 800 800 460 400 :left)
+    (#'subject/handle-click-at! callbacks 800 800 460 400 :right)
+    (is (= [[:left {:index 0
+                    :scale-data scale
+                    :note {:bounded-ratio 1}
+                    :cell-index 0}]
+            [:right {:index 0
+                     :scale-data scale}]]
+           @calls))))
+
+(deftest add-interval-colors-test
+  (let [intervals (subject/add-interval-colors
+                   [{:interval 3/2}
+                    {:interval 4/3}
+                    {:interval 3/2}])]
+    (is (= [[0 140 255] [255 135 60] [0 140 255]]
+           (mapv :color intervals)))))
+
+(deftest extra-interval-colors-test
+  (let [intervals (subject/add-interval-colors
+                   [{:interval 5/4}
+                    {:interval 4/3}
+                    {:interval 3/2}])]
+    (is (= 3 (count (set (map :color intervals)))))
+    (is (not-any? #{[0 0 0]} (map :color intervals)))))
+
+(deftest input-shapes-test
+  (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
+        scale-data {:meta {:period 2} :scale scale}]
+    (is (= [{:scale scale :scale-data scale :period 2}]
+           (#'subject/normalize-rings {:scales [scale] :period 2})))
+    (is (= [{:scale scale :scale-data scale-data :period 2}]
+           (#'subject/normalize-rings {:scale-data [scale-data]})))))
+
+(deftest horogram-title-test
+  (is (= "horogram" (#'subject/horogram-title ::subject/horogram nil)))
+  (is (= "my-id" (#'subject/horogram-title :my-id nil)))
+  (is (= "Custom" (#'subject/horogram-title :my-id "Custom"))))
+
+(deftest on-right-click-alias-test
+  (let [callback (fn [_] nil)]
+    (is (identical? callback
+                    (:on-right-click
+                     (#'subject/horogram-state {:on-rigt-click callback}))))))
