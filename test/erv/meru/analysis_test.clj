@@ -50,6 +50,33 @@
     (is (has-root? roots (->Complex 0 1)))
     (is (has-root? roots (->Complex 0 -1)))))
 
+(deftest find-roots-residual-check-test
+  (is (thrown-with-msg?
+       clojure.lang.ExceptionInfo
+       #"Durand-Kerner did not converge.*numerical limitation"
+       (#'subject/find-roots [1 0 -1] :iterations 0))))
+
+(deftest repeated-characteristic-roots-test
+  (let [message #"Repeated or numerically indistinguishable characteristic roots.*known limitation.*can be fixed"]
+    (is (thrown-with-msg?
+         clojure.lang.ExceptionInfo
+         message
+         (#'subject/find-roots [1 -2 1])))
+    (is (thrown-with-msg?
+         clojure.lang.ExceptionInfo
+         message
+         (#'subject/roots->constants
+          [(->Complex 1 0) (->Complex 1 0)]
+          [1 1])))
+    (is (thrown-with-msg?
+         clojure.lang.ExceptionInfo
+         message
+         (subject/analyze-sequence-contributions {1 2, 2 -1} [1 2 3])))
+    (is (thrown-with-msg?
+         clojure.lang.ExceptionInfo
+         message
+         (subject/classify-convergence {1 2, 2 -1})))))
+
 (deftest solve-complex-system-test
   (let [solution (#'subject/solve-complex-system
                   [[(->Complex 1 0) (->Complex 1 0)]
@@ -140,6 +167,13 @@
     (is (= 101 (:H_n (nth summary 2))))
     (is (close-to? 17.23 (:deviation-cents (nth summary 2)) 0.001))
     (is (close-to? 17.14 (nth (:root-contribs (nth summary 2)) 1) 0.001))))
+
+(deftest summarise-exact-analysis-test
+  (let [analysis (subject/exact-root-contributions {1 101, 2 -100}
+                                                    [0 1 101 10101])
+        summary (#'subject/summarise analysis {:decimals 2})]
+    (is (true? (:valid? (nth summary 2))))
+    (is (close-to? 17.23 (:deviation-cents (nth summary 2)) 0.001))))
 
 (deftest filter-by-n-range-test
   (let [analysis [{:n 0} {:n 1} {:n 2}]]

@@ -1,9 +1,12 @@
 (ns erv.meru.analysis
   "Analysis helpers for linear recurrences used in Meru scale research.
 
-  Includes characteristic-polynomial construction and root finding, convergence
-  classification, per-root contribution analysis, plotting, seed sampling, and
-  polynomial sibling search."
+  Includes characteristic-polynomial construction and Durand-Kerner root
+  finding, convergence classification, per-root contribution analysis with
+  first-order Taylor approximations and leave-one-out comparisons, plotting,
+  farthest-point seed sampling, and polynomial sibling search. Repeated
+  characteristic roots are currently rejected explicitly because the
+  contribution model assumes distinct roots."
   (:require [clojure.string :as str]
             [quil.core :as q]
             [erv.meru.recurrent-series :as meru.rs]
@@ -24,31 +27,85 @@
   [coll idx]
   (concat (take idx coll) (drop (inc idx) coll)))
 
+(def ^:private duplicate-root-tolerance
+  "Roots closer than this are treated as repeated or numerically indistinguishable."
+  1e-2)
+
+(defn- ensure-distinct-roots!
+  "Reject repeated or numerically indistinguishable characteristic roots.
+
+  The current analysis models each root with a separate `c_i * lambda_i^n`
+  term, so it requires distinct roots. This is a known limitation that can be
+  removed by extending the model to `n^j * lambda_i^n` terms and solving a
+  confluent Vandermonde system."
+  [roots]
+  (let [roots (vec roots)
+        closest-pair
+        (->> (for [i (range (count roots))
+                   j (range (inc i) (count roots))]
+               (let [distance (c-abs (c-sub (nth roots i) (nth roots j)))]
+                 [i j distance]))
+             (sort-by (fn [[_ _ distance]] distance))
+             first)]
+    (when (and closest-pair
+               (< (nth closest-pair 2) duplicate-root-tolerance))
+      (let [[i j distance] closest-pair]
+        (throw (ex-info
+                (str "Repeated or numerically indistinguishable characteristic roots are not supported yet. "
+                     "This is a known limitation that can be fixed by extending the model to n^j * lambda^n "
+                     "terms and solving a confluent Vandermonde system.")
+                {:root-indices [i j]
+                 :roots [(nth roots i) (nth roots j)]
+                 :distance distance
+                 :tolerance duplicate-root-tolerance}))))
+    roots))
+
 (defn- find-roots
-  "Find the complex roots of a polynomial using the Durand-Kerner method.
+  "Find the complex roots of a polynomial using the simultaneous Durand-Kerner
+  method.
 
   `coeffs` are in descending order. Options:
-    :iterations  number of iterations (default 300)."
-  [coeffs & {:keys [iterations] :or {iterations 300}}]
+    :iterations           number of iterations (default 300).
+    :residual-tolerance   maximum allowed |p(root)| (default 1e-6).
+
+  Throws when roots are repeated or numerically indistinguishable, or when the
+  residual tolerance is not reached."
+  [coeffs & {:keys [iterations residual-tolerance]
+             :or {iterations 300 residual-tolerance 1e-6}}]
   (let [n (dec (count coeffs))
         initial-roots (map (fn [k]
                              (let [base (->Complex 0.4 0.9)]
                                (reduce c-mul (->Complex 1 0) (repeat k base))))
-                           (range n))]
-    (loop [roots initial-roots, i 0]
-      (if (>= i iterations)
-        roots
-        (let [new-roots
-              (map-indexed
-               (fn [idx z_i]
-                 (let [p_zi (eval-poly coeffs z_i)
-                       denom (reduce c-mul (->Complex 1 0)
-                                     (map (fn [z_j] (c-sub z_i z_j))
-                                          (remove-at roots idx)))]
-                   (if (< (c-abs denom) 1e-12) z_i
-                       (c-sub z_i (c-div p_zi denom)))))
-               roots)]
-          (recur new-roots (inc i)))))))
+                           (range n))
+        roots (vec
+               (loop [roots initial-roots, i 0]
+                 (if (>= i iterations)
+                   roots
+                   (let [new-roots
+                         (map-indexed
+                          (fn [idx z_i]
+                            (let [p_zi (eval-poly coeffs z_i)
+                                  denom (reduce c-mul (->Complex 1 0)
+                                                (map (fn [z_j] (c-sub z_i z_j))
+                                                     (remove-at roots idx)))]
+                              (if (< (c-abs denom) 1e-12) z_i
+                                  (c-sub z_i (c-div p_zi denom)))))
+                          roots)]
+                     (recur new-roots (inc i))))))
+        roots (ensure-distinct-roots! roots)
+        max-residual (if (seq roots)
+                       (apply max (map #(c-abs (eval-poly coeffs %)) roots))
+                       0.0)]
+    (when-not (<= max-residual residual-tolerance)
+      (throw (ex-info
+              (str "Durand-Kerner did not converge to the requested residual tolerance; "
+                   "the computed roots may be inaccurate. This is a numerical limitation that can be "
+                   "improved by increasing :iterations or using a more robust root finder.")
+              {:coeffs coeffs
+               :iterations iterations
+               :max-residual max-residual
+               :residual-tolerance residual-tolerance})))
+    roots))
 
 (defn recurrence->polynomial
   "Convert a recurrence map of `{lag coefficient}` into the characteristic
@@ -69,6 +126,11 @@
 ;;;;;;;;;;;;;;;;;;
 (defn classify-convergence
   "Classify forward and backward convergence of a linear recurrence.
+
+  Forward convergence is determined by the largest-magnitude characteristic
+  root; backward convergence is determined by the smallest non-zero root. A
+  real positive dominant root gives convergence, while a complex root produces
+  oscillation.
 
   Returns a map with `:forward` and `:backward` entries, each containing
   `:converges?`, `:dominant-value`, and `:oscillates?`. For `:backward`,
@@ -105,7 +167,7 @@
                 :oscillates? (not bwd-real?)}}))
 
 (defn get-convergence
-  "Return the dominant value of the first converging direction, checking
+  "Return the dominant root value of the first converging direction, checking
   forward convergence before backward convergence. Returns nil if neither
   direction converges."
   [lag-coeff-map & {:keys [_tolerance] :as opts}]
@@ -125,7 +187,8 @@
 
 ;; ---------- Complex linear solver (Gaussian elimination) ----------
 (defn- solve-complex-system
-  "Solve the complex linear system `A x = b` using Gaussian elimination."
+  "Solve the complex linear system `A x = b` using Gaussian elimination with
+  partial pivoting."
   [A b]
   (let [n (count A)
         aug (mapv (fn [row val] (conj row val)) A b)]
@@ -153,10 +216,13 @@
           (recur mat (inc col)))))))
 
 (defn- roots->constants
-  "Solve for the coefficients `c_i` in `H_n = sum(c_i * root_i^n)` from the
-  characteristic roots and the first `k` sequence values."
+  "Solve the Vandermonde system for the coefficients `c_i` in
+  `H_n = sum(c_i * root_i^n)` from the characteristic roots and the first `k`
+  sequence values."
   [roots seeds]
-  (let [k (count roots)
+  (let [roots (ensure-distinct-roots! roots)
+        k (count roots)
+        ;; Vandermonde system: H_n = sum_i c_i * root_i^n, n = 0..k-1.
         A (mapv (fn [n] (mapv #(c-pow % n) roots)) (range k))
         b (mapv (fn [s] (->Complex s 0.0)) seeds)]
     (solve-complex-system A b)))
@@ -165,8 +231,8 @@
 ;; 4. Canonical order: descending magnitude, tie-broken by imaginary part
 ;; ============================================================
 (defn- sort-roots-canonical
-  "Sort roots by descending magnitude, breaking ties by descending imaginary
-  part, and apply the same permutation to their constants.
+  "Sort roots by descending magnitude (dominant root first), breaking ties by
+  descending imaginary part, and apply the same permutation to their constants.
 
   Returns `{:roots ..., :constants ...}`."
   [roots constants]
@@ -186,7 +252,7 @@
   0.003)
 
 (defn- cents
-  "Convert a ratio to cents using `1200 * log2(ratio)`."
+  "Convert a ratio to cents (1200 cents per octave) using `log2(ratio)`."
   [ratio]
   (* 1200 (/ (Math/log (double ratio)) (Math/log 2.0))))
 
@@ -196,11 +262,11 @@
 ;;;;;;;;;;;;;;;;;;
 
 (defn analyze-sequence-contributions
-  "Compute a first-order approximation of each characteristic root's contribution
-  to every step in `sequence`.
+  "Compute a first-order Taylor approximation of each characteristic root's
+  contribution to every step in `sequence`.
 
-  This is the linear approximation (v1); `exact-root-contributions` computes
-  leave-one-out contributions instead.
+  This is the linear (first-order Taylor) approximation (v1);
+  `exact-root-contributions` computes leave-one-out contributions instead.
 
   Options:
     :threshold         magnitude threshold for audible contributions
@@ -221,6 +287,7 @@
         pure-cents (cents dominant-mag)
         ratios   (mapv #(c-div % dominant) roots)
         c-ratios (mapv #(c-div % dominant-c) constants)
+        ;; Relative term for root i at step n: (c_i/c_0) * (λ_i/λ_0)^n.
         rel-terms (fn [n] (mapv (fn [r cr] (c-mul cr (c-pow r n))) ratios c-ratios))
         sum-all   (fn [t] (reduce c-add (->Complex 0.0 0.0) t))
         cents-ratio (fn [s1 s2]
@@ -287,7 +354,7 @@
 
 (defn exact-root-contributions
   "Compute each characteristic root's contribution by recomputing the interval
-  cents with that root removed.
+  cents with that root removed (leave-one-out in ratio space).
 
   The dominant root (canonical index 0) is defined to contribute 0.0. Returns
   one map per step in `sequence`."
@@ -304,6 +371,7 @@
         pure-cents (cents dominant-mag)
         ratios   (mapv #(c-div % dominant) roots)       ;; λ_i / λ_1
         c-ratios (mapv #(c-div % dominant-c) constants) ;; c_i / c_1
+        ;; Relative term for root i at step n: (c_i/c_0) * (λ_i/λ_0)^n.
         rel-terms (fn [n]
                     (mapv (fn [r cr] (c-mul cr (c-pow r n))) ratios c-ratios))
         sum-all   (fn [ts] (reduce c-add (->Complex 0.0 0.0) ts))
@@ -349,8 +417,7 @@
      sequence)))
 
 (defn- summarise
-  "Build a rounded summary table for steps produced by
-  `analyze-sequence-contributions`.
+  "Build a rounded summary table for analysis steps.
 
   Each row contains `:n`, `:H_n`, `:deviation-cents`, `:root-contribs`, and
   `:valid?`. `:root-contribs` is in canonical root order with the dominant root
@@ -363,12 +430,12 @@
         round-to (fn [v]
                    (when (number? v)
                      (/ (Math/round (* (double v) factor)) factor)))]
-    (mapv (fn [{:keys [n H_n deviation-cents linear-approx-valid? roots]}]
+    (mapv (fn [{:keys [n H_n deviation-cents valid? roots]}]
             {:n n
              :H_n H_n
              :deviation-cents (round-to deviation-cents)
              :root-contribs (mapv #(round-to (:deviation-contribution-cents %)) roots)
-             :valid? linear-approx-valid?})
+             :valid? valid?})
           analysis)))
 
 ;;;;;;;;;;;;;;;;;;
@@ -386,7 +453,8 @@
   where each series is a vector of `[n value]` pairs.
 
   Options:
-    :metric  `:cents` (default) or `:proportion`."
+    :metric  `:cents` (default) or `:proportion` (relative root magnitude,
+             not normalized to sum to 1)."
   [analysis & {:keys [metric] :or {metric :cents}}]
   (let [analysis (if (map? analysis) [analysis] analysis)
         first-step (first analysis)
@@ -502,7 +570,7 @@
     (q/push-matrix)
     (q/translate 15 (+ margin (/ plot-h 2)))
     (q/rotate (- (/ q/PI 2)))
-    (q/text (if (= metric :cents) "Cents deviation" "Proportion (ρ)") 0 0)
+    (q/text (if (= metric :cents) "Cents deviation" "Relative magnitude (ρ)") 0 0)
     (q/pop-matrix)
 
     ;; 3. Series drawing
@@ -620,7 +688,11 @@
                     metric :cents}}]
   (let [filtered-analysis (filter-by-n-range analysis start-n end-n)
         new-state (extract-series filtered-analysis :metric metric)
-        full-title (str title " [" (name metric) "] " start-n " to " (or end-n "end"))]
+        full-title (str title " ["
+                        (case metric
+                          :proportion "relative magnitude"
+                          (name metric))
+                        "] " start-n " to " (or end-n "end"))]
 
     (if-let [existing (get @open-plots id)]
       ;; If present: update the state atom
@@ -699,11 +771,12 @@
 ;;;;;;;;;;;;;;;;;;
 
 (defn- seed->features
-  "Return an N-step deviation fingerprint for a seed, or nil when the seed is
-  invalid.
+  "Return an N-step deviation fingerprint (a feature vector) for a seed, or nil
+  when the seed is invalid.
 
   An invalid seed is shorter than the recurrence's maximum lag or contains zero.
-  The fingerprint consists of the cents deviations after the initial `k` terms."
+  The fingerprint consists of the cents deviations after the initial `k` terms
+  and is used for Euclidean distance calculations between seeds."
   [params seed N]
   (try
     (let [k (apply max (keys params))
@@ -735,7 +808,7 @@
 
 (defn find-different-seeds
   "Return up to `k` candidate seeds whose N-step deviation fingerprints are
-  farthest from `reference-seed` in Euclidean distance.
+  farthest from `reference-seed` in Euclidean feature space.
 
   `params` is a recurrence coefficient map, `candidate-pool` is a collection of
   seeds, `N` is the fingerprint length, and `k` is the number of seeds to return.
@@ -791,7 +864,7 @@
 
 (defn- farthest-point-sampling
   "Choose `k` items from `items` with maximally separated `:features`, using
-  farthest-point sampling.
+  greedy farthest-point (MaxMin) sampling.
 
   Starts with the first item, so shuffle the input to vary the result. `dist-fn`
   receives two feature vectors."
@@ -821,7 +894,7 @@
 
 (defn find-diverse-seeds
   "Return `k` valid seeds from `seed-pool` whose N-step deviation fingerprints
-  are maximally separated from each other.
+  are maximally separated from each other by farthest-point sampling.
 
   `params` is a recurrence coefficient map, `seed-pool` is a collection of
   seeds, `N` is the fingerprint length, and `k` is the number of seeds to return."
@@ -879,10 +952,11 @@
 ;; ============================================================
 
 (defn- compute-power-vectors
-  "Return coordinate vectors for alpha^0 through alpha^max-N in the basis
-  [1, alpha, ..., alpha^(a-1)], where `a` is the degree of `P_base`.
+  "Return coordinates of alpha^0 through alpha^max-N modulo `P_base`, expressed
+  in the basis [1, alpha, ..., alpha^(a-1)], where `a` is the degree of `P_base`.
 
-  `P_base` must be monic and in descending coefficient order."
+  `P_base` must be monic and in descending coefficient order. These power
+  vectors are used for polynomial-factor tests in the quotient ring."
   [P_base max-N]
   (let [a (dec (count P_base))
         ;; alpha^a = -p_a - p_{a-1}*alpha - ... - p_1*alpha^{a-1}
@@ -913,7 +987,8 @@
 
   Returns a seq of maps with `:N`, `:m`, `:A`, `:B`, and `:recurrence`, where
   the characteristic polynomial is `x^N - B*x^m - A` and `:recurrence` is
-  `{N A, (- N m) B}`."
+  `{N A, (- N m) B}`. Power vectors in the quotient ring make this a polynomial
+  divisibility test."
   [P_base max-N]
   (let [a (dec (count P_base))
         vecs (compute-power-vectors P_base max-N)
