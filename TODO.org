@@ -143,6 +143,11 @@ As per use cases, most of the time the scale seems to be coming last
 should update tieminos and erv-web too
 * TODO Remove =true-submos?= predicate
 should update tieminos and erv-web too
+* TODO [#A] Refactor =meru.recurrent-series/recurrent-series= to use =gen-recurrent-series=
+* TODO =print-modal-intervalic-table!=
+** TODO Variety should check up to a certain precision (configurable)
+** TODO bounded-ratios that are floating point values should be rationalized or deal with somehow so that ratio->cents can convert to cents (perhaps this should be deal within ratio->cents itself)
+
 
 
 
