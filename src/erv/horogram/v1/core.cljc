@@ -14,6 +14,9 @@
 (defonce horograms
   (atom {}))
 
+(def ^:private default-background-color
+  [30 0 30])
+
 (defn draw-sector
   [cx cy inner-r outer-r start-angle end-angle color]
   (let [end-adjusted (if (< end-angle start-angle)
@@ -195,8 +198,8 @@
 
   The radius is derived from the current Quil canvas width and height, so the
   same drawing function works for resizable windows."
-  [{:keys [rings] :as state}]
-  (q/background 0)
+  [{:keys [rings background-color] :as state}]
+  (apply q/background (or background-color default-background-color))
   (let [rings (or rings (normalize-rings state))
         {:keys [cx cy ring-width]} (horogram-layout rings (q/width) (q/height))]
     (doseq [[i {:keys [scale period]}] (map-indexed vector rings)]
@@ -223,7 +226,7 @@
 
 (defn- horogram-state
   [{:keys [id title scale-data scales rings period width height
-           on-click on-right-click on-rigt-click]}]
+           background-color on-click on-right-click]}]
   {:id id
    :title title
    :rings (or rings
@@ -232,8 +235,9 @@
                                 :period period}))
    :width width
    :height height
+   :background-color (or background-color default-background-color)
    :on-click on-click
-   :on-right-click (or on-right-click on-rigt-click)})
+   :on-right-click on-right-click})
 
 (defn- request-redraw!
   [applet]
@@ -332,18 +336,19 @@
     :width       initial canvas width (default 800)
     :height      initial canvas height (default 800)
     :frame-rate  draw loop rate (default 1)
+    :background-color RGB vector (default [30 0 30])
     :on-click       left-click callback on a cell; receives
                     {:index :scale-data :note :cell-index}
     :on-right-click right-click callback on a ring; receives
                     {:index :scale-data}
-    :on-rigt-click  alias for :on-right-click
-    :on-close       callback invoked after the sketch closes
+    :on-close       callback invoked after the sketch closes or
+                    `close-horogram!` is called
     :host           ClojureScript canvas host element or id
 
   Existing sketches are reused by `:id`; their state atom is updated and a
   redraw is requested."
-  [{:keys [id scale-data scales period title width height frame-rate on-close host
-           on-click on-right-click on-rigt-click]
+  [{:keys [id scale-data scales period title width height frame-rate background-color
+           on-close host on-click on-right-click]
     :or {width 800 height 800 frame-rate 1 on-close (fn [])}}]
   (let [id (or id ::horogram)
         title (horogram-title id title)
@@ -354,11 +359,16 @@
                                :period period
                                :width width
                                :height height
+                               :background-color background-color
                                :on-click on-click
-                               :on-right-click on-right-click
-                               :on-rigt-click on-rigt-click})
+                               :on-right-click on-right-click})
         existing (get @horograms id)
         previous-title (some-> (:data-atom existing) deref :title)
+        closed? (atom false)
+        close! (fn []
+                 (when (compare-and-set! closed? false true)
+                   (swap! horograms dissoc id)
+                   (on-close)))
         pressed-button (atom nil)
         data-atom (if existing
                     (do
@@ -386,23 +396,56 @@
                                      (handle-click! data-atom
                                                     (or (q/mouse-button)
                                                         @pressed-button)))
-                    :on-close (fn []
-                                (swap! horograms dissoc id)
-                                (on-close))))]
+                    :on-close close!))]
     (when-not applet
       (throw (ex-info "Could not create horogram sketch. In ClojureScript, :host is required."
                       {:id id})))
     (when-not existing
       (swap! horograms assoc id {:data-atom data-atom
-                                 :applet applet}))
+                                 :applet applet
+                                 :close! close!}))
     (when existing
       (when (not= previous-title title)
         (set-window-title! applet title))
       (request-redraw! applet))
     data-atom))
 
+(defn- horogram-id
+  [horogram-id-or-atom]
+  #?(:clj (if (instance? clojure.lang.IAtom horogram-id-or-atom)
+            (:id @horogram-id-or-atom)
+            horogram-id-or-atom)
+     :cljs (if (satisfies? IDeref horogram-id-or-atom)
+             (:id @horogram-id-or-atom)
+             horogram-id-or-atom)))
+
+(defn close-horogram!
+  "Close an open horogram and remove it from the registry.
+
+  Accepts either the id used with `draw-horogram` or the state atom returned by
+  it. With no argument, closes the default `::horogram` sketch. Calls the
+  sketch's `:on-close` callback once when available, and is safe to call when
+  the sketch is already closed."
+  ([] (close-horogram! ::horogram))
+  ([horogram-id-or-atom]
+   (let [id (horogram-id horogram-id-or-atom)
+         entry (get @horograms id)]
+     (when entry
+       (let [applet (:applet entry)]
+         (swap! horograms dissoc id)
+         (try
+           (when-let [close! (:close! entry)]
+             (close!))
+           (finally
+             (when applet
+               (try
+                 (q/with-sketch applet
+                   (q/exit))
+                 (catch #?(:clj Exception :cljs :default) _ nil)))))))
+     nil)))
+
 (defn- save-image-one-shot
-  [{:keys [scale-data scales rings period width height id title]} path]
+  [{:keys [scale-data scales rings period width height id title background-color]} path]
   (let [rings (or rings
                   (normalize-rings {:scales scales
                                     :scale-data scale-data
@@ -410,7 +453,8 @@
         width (or width 800)
         height (or height 800)
         title (horogram-title (or id ::horogram) title)
-        state {:rings rings}]
+        state {:rings rings
+               :background-color (or background-color default-background-color)}]
     #?(:clj
        (do
          (q/sketch
@@ -437,6 +481,11 @@
             entry))
         @horograms))
 
+(defn- full-path
+  [path]
+  #?(:clj (.getAbsolutePath (java.io.File. path))
+     :cljs path))
+
 (defn- ensure-parent-dirs!
   [path]
   #?(:clj
@@ -452,19 +501,22 @@
 
   `(save-image opts path)` creates a one-shot Quil sketch from the same options
   accepted by `draw-horogram`, renders, saves, and exits. This form is supported
-  only on the JVM."
+  only on the JVM.
+
+  Returns the full (absolute) path on the JVM."
   [horogram-or-opts path]
-  (ensure-parent-dirs! path)
-  (if (map? horogram-or-opts)
-    (save-image-one-shot horogram-or-opts path)
-    (let [data-atom horogram-or-opts
-          entry (find-horogram-entry data-atom)]
-      (if-let [applet (:applet entry)]
-        (do
-          (swap! data-atom assoc :save-path path)
-          (request-redraw! applet)
-          path)
-        (save-image-one-shot @data-atom path)))))
+  (let [path (full-path path)]
+    (ensure-parent-dirs! path)
+    (if (map? horogram-or-opts)
+      (save-image-one-shot horogram-or-opts path)
+      (let [data-atom horogram-or-opts
+            entry (find-horogram-entry data-atom)]
+        (if-let [applet (:applet entry)]
+          (do
+            (swap! data-atom assoc :save-path path)
+            (request-redraw! applet)
+            path)
+          (save-image-one-shot @data-atom path))))))
 
 (comment
   (require '[erv.mos.mos :as mos]
@@ -481,8 +533,8 @@
                :on-click (fn [{:keys [index scale-data note]}]
                            (println index scale-data note))
                ;; right click on a ring
-               :on-rigt-click (fn [{:keys [index scale-data]}]
-                                (println index scale-data))})
+               :on-right-click (fn [{:keys [index scale-data]}]
+                                 (println index scale-data))})
 
   (def horogram (draw-horogram config))
   (save-image horogram "resources/horograms/phi-horogram.png")

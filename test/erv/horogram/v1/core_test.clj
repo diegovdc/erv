@@ -70,8 +70,40 @@
   (is (= "my-id" (#'subject/horogram-title :my-id nil)))
   (is (= "Custom" (#'subject/horogram-title :my-id "Custom"))))
 
-(deftest on-right-click-alias-test
-  (let [callback (fn [_] nil)]
-    (is (identical? callback
-                    (:on-right-click
-                     (#'subject/horogram-state {:on-rigt-click callback}))))))
+(deftest background-color-test
+  (is (= [30 0 30]
+         (:background-color (#'subject/horogram-state {}))))
+  (is (= [0 0 0]
+         (:background-color (#'subject/horogram-state
+                             {:background-color [0 0 0]})))))
+
+(deftest full-path-test
+  (is (.isAbsolute
+       (java.io.File. (#'subject/full-path "horogram-test.png")))))
+
+(deftest close-horogram-test
+  (let [id ::close-test
+        close-count (atom 0)
+        close! #(swap! close-count inc)
+        data-atom (atom {:id id})]
+    (try
+      (swap! subject/horograms assoc id {:data-atom data-atom
+                                         :close! close!})
+      (is (nil? (subject/close-horogram! data-atom)))
+      (is (= 1 @close-count))
+      (is (nil? (get @subject/horograms id)))
+      (subject/close-horogram! id)
+      (is (= 1 @close-count))
+      (finally
+        (swap! subject/horograms dissoc id)))))
+
+(deftest close-default-horogram-test
+  (let [count (atom 0)
+        close! #(swap! count inc)
+        id ::subject/horogram]
+    (try
+      (swap! subject/horograms assoc id {:close! close!})
+      (subject/close-horogram!)
+      (is (= 1 @count))
+      (finally
+        (swap! subject/horograms dissoc id)))))
