@@ -61,8 +61,10 @@
 (defn ratio->radians
   ([ratio] (ratio->radians ratio 2))
   ([ratio period-ratio]
-   (q/radians (- (* 360 (/ (convo/ratio->cents ratio)
-                           (convo/ratio->cents period-ratio))) 90))))
+   (let [degrees (- (* 360 (/ (convo/ratio->cents ratio)
+                              (convo/ratio->cents period-ratio))) 90)]
+     #?(:clj (Math/toRadians degrees)
+        :cljs (* degrees (/ Math/PI 180))))))
 
 (defn draw-segment
   [cx cy inner-r outer-r {:keys [start-angle end-angle color]
@@ -142,14 +144,42 @@
        (assoc data :color (interval->color interval)))
      intervals-data)))
 
-(defn draw-ring
-  [cx cy inner-r outer-r period scale]
-  (let [intervals-data (-> (scale->intervals-data period scale)
-                           add-interval-colors)]
+(defn- apply-cell-colors
+  [intervals-data cell-colors]
+  (if (seq cell-colors)
+    (mapv (fn [i interval-data]
+            (if-let [color (get cell-colors i)]
+              (assoc interval-data :color color)
+              interval-data))
+          (range)
+          intervals-data)
+    intervals-data))
+
+(defn- prepare-ring
+  "Compute and cache a ring's interval geometry/default colors once."
+  [ring]
+  (if (contains? ring :intervals-data)
+    ring
+    (assoc ring :intervals-data
+           (-> (scale->intervals-data (or (:period ring) 2) (:scale ring))
+               add-interval-colors))))
+
+(defn- draw-ring-intervals
+  [cx cy inner-r outer-r intervals-data cell-colors]
+  (let [intervals-data (apply-cell-colors intervals-data cell-colors)]
     (doseq [interval-data intervals-data]
       (draw-segment cx cy inner-r outer-r interval-data))
     (doseq [interval-data intervals-data]
       (draw-segment-lines cx cy inner-r outer-r interval-data))))
+
+(defn draw-ring
+  ([cx cy inner-r outer-r period scale]
+   (draw-ring cx cy inner-r outer-r period scale nil))
+  ([cx cy inner-r outer-r period scale cell-colors]
+   (draw-ring-intervals cx cy inner-r outer-r
+                        (-> (scale->intervals-data period scale)
+                            add-interval-colors)
+                        cell-colors)))
 
 (defn draw-ring-labels [x y label]
   (q/fill [0 0 0]) ; white text
@@ -198,15 +228,15 @@
 
   The radius is derived from the current Quil canvas width and height, so the
   same drawing function works for resizable windows."
-  [{:keys [rings background-color] :as state}]
+  [{:keys [rings background-color cell-colors] :as state}]
   (apply q/background (or background-color default-background-color))
-  (let [rings (or rings (normalize-rings state))
+  (let [rings (mapv prepare-ring (or rings (normalize-rings state)))
         {:keys [cx cy ring-width]} (horogram-layout rings (q/width) (q/height))]
-    (doseq [[i {:keys [scale period]}] (map-indexed vector rings)]
-      (let [ring-period (or period 2)
-            inner-r (* ring-width (inc i))
+    (doseq [[i {:keys [scale intervals-data]}] (map-indexed vector rings)]
+      (let [inner-r (* ring-width (inc i))
             outer-r (+ inner-r ring-width)]
-        (draw-ring cx cy inner-r outer-r ring-period scale)
+        (draw-ring-intervals cx cy inner-r outer-r intervals-data
+                             (get cell-colors i))
         (draw-ring-labels (+ 5 cx)
                           (- cy inner-r (/ ring-width 2))
                           (str (count scale)))))
@@ -226,18 +256,21 @@
 
 (defn- horogram-state
   [{:keys [id title scale-data scales rings period width height
-           background-color on-click on-right-click]}]
-  {:id id
-   :title title
-   :rings (or rings
-              (normalize-rings {:scales scales
-                                :scale-data scale-data
-                                :period period}))
-   :width width
-   :height height
-   :background-color (or background-color default-background-color)
-   :on-click on-click
-   :on-right-click on-right-click})
+           background-color cell-colors on-click on-right-click]}]
+  (let [rings (->> (or rings
+                       (normalize-rings {:scales scales
+                                         :scale-data scale-data
+                                         :period period}))
+                   (mapv prepare-ring))]
+    {:id id
+     :title title
+     :rings rings
+     :width width
+     :height height
+     :background-color (or background-color default-background-color)
+     :cell-colors (or cell-colors {})
+     :on-click on-click
+     :on-right-click on-right-click}))
 
 (defn- request-redraw!
   [applet]
@@ -285,7 +318,9 @@
   [ring layout x y]
   (let [{:keys [cx cy]} layout
         theta (normalize-angle (Math/atan2 (- y cy) (- x cx)))
-        intervals (scale->intervals-data (:period ring) (:scale ring))]
+        intervals (or (:intervals-data ring)
+                      (scale->intervals-data (or (:period ring) 2)
+                                             (:scale ring)))]
     (some (fn [[i interval]]
             (let [start (:start-angle interval)
                   end (:end-angle interval)
@@ -296,7 +331,7 @@
           (map-indexed vector intervals))))
 
 (defn- handle-click-at!
-  [{:keys [rings on-click on-right-click]} width height x y button]
+  [{:keys [rings cell-colors on-click on-right-click]} width height x y button]
   (when-let [{:keys [ring-index ring layout]}
              (ring-hit rings width height x y)]
     (case button
@@ -308,7 +343,8 @@
                          (cell-hit ring layout x y)]
                 (on-click {:index ring-index
                            :scale-data (:scale-data ring)
-                           :note (:start-note interval)
+                           :note {:color (get-in cell-colors [ring-index cell-index])
+                                  :index cell-index}
                            :cell-index cell-index})))
       nil)))
 
@@ -338,7 +374,7 @@
     :frame-rate  draw loop rate (default 1)
     :background-color RGB vector (default [30 0 30])
     :on-click       left-click callback on a cell; receives
-                    {:index :scale-data :note :cell-index}
+                    {:index :scale-data :note {:color :index} :cell-index}
     :on-right-click right-click callback on a ring; receives
                     {:index :scale-data}
     :on-close       callback invoked after the sketch closes or
@@ -419,6 +455,28 @@
              (:id @horogram-id-or-atom)
              horogram-id-or-atom)))
 
+(defn set-cell-color
+  "Set or clear the custom color of a single cell in a ring.
+
+  `horogram-atom` is the state atom returned by `draw-horogram`.
+  `ring-index` and `cell-index` identify the cell. `color` is an RGB vector; if
+  it is nil, the cell's custom color is removed and it falls back to its
+  default interval color. Returns the cell's note data map."
+  [horogram-atom ring-index cell-index color]
+  (swap! horogram-atom update :cell-colors
+         (fn [cell-colors]
+           (let [cell-colors (or cell-colors {})
+                 ring-colors (get cell-colors ring-index {})
+                 ring-colors (if color
+                               (assoc ring-colors cell-index color)
+                               (dissoc ring-colors cell-index))]
+             (if (seq ring-colors)
+               (assoc cell-colors ring-index ring-colors)
+               (dissoc cell-colors ring-index)))))
+  (when-let [applet (:applet (get @horograms (horogram-id horogram-atom)))]
+    (request-redraw! applet))
+  {:color color :index cell-index})
+
 (defn close-horogram!
   "Close an open horogram and remove it from the registry.
 
@@ -445,7 +503,8 @@
      nil)))
 
 (defn- save-image-one-shot
-  [{:keys [scale-data scales rings period width height id title background-color]} path]
+  [{:keys [scale-data scales rings period width height id title background-color
+           cell-colors]} path]
   (let [rings (or rings
                   (normalize-rings {:scales scales
                                     :scale-data scale-data
@@ -454,7 +513,8 @@
         height (or height 800)
         title (horogram-title (or id ::horogram) title)
         state {:rings rings
-               :background-color (or background-color default-background-color)}]
+               :background-color (or background-color default-background-color)
+               :cell-colors (or cell-colors {})}]
     #?(:clj
        (do
          (q/sketch

@@ -24,6 +24,20 @@
     (is (= 1 (:cell-index hit*)))
     (is (= 3/2 (get-in hit* [:interval :start-note :bounded-ratio])))))
 
+(deftest ring-interval-cache-test
+  (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
+        ring (#'subject/prepare-ring {:scale scale :period 2})
+        state (#'subject/horogram-state {:scales [scale]})
+        layout {:cx 400 :cy 400 :ring-width 40}]
+    (is (= [3/2 4/3] (mapv :interval (:intervals-data ring))))
+    (is (identical? ring (#'subject/prepare-ring ring)))
+    (is (= [3/2 4/3] (mapv :interval (get-in state [:rings 0 :intervals-data]))))
+    (with-redefs [subject/scale->intervals-data
+                  (fn [& _]
+                    (throw (ex-info "interval data should be cached" {})))]
+      (is (= 0 (:cell-index (#'subject/cell-hit ring layout 460 400))))
+      (is (= 1 (:cell-index (#'subject/cell-hit ring layout 340 400)))))))
+
 (deftest click-callback-test
   (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
         ring {:scale scale :scale-data scale :period 2}
@@ -35,11 +49,52 @@
     (#'subject/handle-click-at! callbacks 800 800 460 400 :right)
     (is (= [[:left {:index 0
                     :scale-data scale
-                    :note {:bounded-ratio 1}
+                    :note {:color nil :index 0}
                     :cell-index 0}]
             [:right {:index 0
                      :scale-data scale}]]
            @calls))))
+
+(deftest click-callback-color-test
+  (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
+        ring {:scale scale :scale-data scale :period 2}
+        calls (atom [])
+        callbacks {:rings [ring]
+                   :cell-colors {0 {1 [255 0 0]}}
+                   :on-click #(swap! calls conj %)}]
+    (#'subject/handle-click-at! callbacks 800 800 340 400 :left)
+    (is (= {:index 0
+            :scale-data scale
+            :note {:color [255 0 0] :index 1}
+            :cell-index 1}
+           (first @calls)))))
+
+(deftest cell-color-overrides-test
+  (let [intervals (-> [{:interval 3/2} {:interval 4/3}]
+                      subject/add-interval-colors)
+        result (#'subject/apply-cell-colors intervals {1 [255 0 0]})]
+    (is (= [[0 140 255] [255 0 0]]
+           (mapv :color result)))
+    (is (= intervals (#'subject/apply-cell-colors intervals {})))))
+
+(deftest set-cell-color-test
+  (let [id ::set-cell-color-test
+        data-atom (atom {:id id :cell-colors {}})]
+    (try
+      (swap! subject/horograms assoc id {:data-atom data-atom})
+      (is (= {:color [255 0 0] :index 1}
+             (subject/set-cell-color data-atom 0 1 [255 0 0])))
+      (is (= {0 {1 [255 0 0]}} (:cell-colors @data-atom)))
+      (subject/set-cell-color data-atom 1 0 [0 255 0])
+      (is (= {0 {1 [255 0 0]} 1 {0 [0 255 0]}} (:cell-colors @data-atom)))
+      (is (= {:color nil :index 1}
+             (subject/set-cell-color data-atom 0 1 nil)))
+      (is (= {1 {0 [0 255 0]}} (:cell-colors @data-atom)))
+      (subject/set-cell-color data-atom 1 0 nil)
+      (is (= {} (:cell-colors @data-atom)))
+      (is (= {} (:cell-colors (#'subject/horogram-state {}))))
+      (finally
+        (swap! subject/horograms dissoc id)))))
 
 (deftest add-interval-colors-test
   (let [intervals (subject/add-interval-colors
