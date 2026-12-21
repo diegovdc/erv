@@ -3,24 +3,26 @@
                                      mod rem quot even? odd? rationalize]))
   (:require
    #?(:cljs [com.gfredericks.exact :as e :refer [* - - /]])
-   [erv.utils.exact :as exact.utils #?@(:cljs [:refer [rationalize]])]
    [clojure.core :as core]
    [clojure.string :as str]
+   [erv.mos.zig-zag :refer [mos-sizes]]
    [erv.utils.conversions :refer [ratio->cents]]
    [erv.utils.core :refer [coprime? interval period-reduce]]
+   [erv.utils.exact :as exact.utils #?@(:cljs [:refer [rationalize]])]
    [erv.utils.ratios :refer [ratios->scale]]))
 
 ;; rational mos
 
 ;; TODO move to ratios
-(defn seq-intervals
-  [period ratios]
-  (->> ratios
-       sort
-       (into [])
-       (#(conj % period))
-       (partition 2 1)
-       (map #(apply interval %))))
+(def seq-intervals
+  (memoize
+   (fn [period ratios]
+     (->> ratios
+          sort
+          (into [])
+          (#(conj % period))
+          (partition 2 1)
+          (map #(apply interval %))))))
 
 (comment
   (seq-intervals (e/native->integer 2) (erv.utils.exact/parse-ratios "1 3/2 9/8")))
@@ -67,16 +69,25 @@
      :scale (ratios->scale period ratios)}))
 
 (defn gen->mos-ratios
-  ([gen period] (gen->mos-ratios gen period 100))
-  ([gen period max-len]
+  ([gen period & {:keys [max-len sizes]
+                  :or {max-len 100}}]
    (let [gen* (cond (int? gen) (#?(:clj bigint :cljs e/native->integer) gen)
                     (#?(:clj rational? :cljs e/ratio?) gen) gen
                     :else (rationalize gen))
-         gen-seq (reductions * (repeat gen*))
          period (exact.utils/->exact period)
-         mos-ratios (->> (range max-len)
+         gen* (period-reduce period gen*)
+         gen-seq (reductions * (repeat gen*))
+         sizes* (->> (or sizes
+                         (->> {:max-zig-zags 100
+                               :period period
+                               :max-len max-len}
+                              (mos-sizes gen*)
+                              dedupe
+                              (take-while #(<= % max-len)))
+                         (range 1 (inc max-len))))
+         mos-ratios (->> sizes*
                          (map (fn [i]
-                                (->> (conj (take i gen-seq) period)
+                                (->> (conj (take (dec i) gen-seq) period)
                                      (map #(period-reduce period %))
                                      sort)))
                          (filter #(mos? period %)))]

@@ -1,0 +1,170 @@
+#+TITLE: Lattice visualizer
+#+OPTIONS: toc:nil
+
+The lattice visualizer draws ratios as nodes on a 2D lattice, connecting nodes
+that differ by a single prime factor (or by configured custom edges). Ratios
+are decomposed into prime-factor coordinates using the scale metadata or the
+default coordinate system. The public namespace is
+=erv.visualizers.lattice.v1.lattice=.
+
+* Centaura example
+
+#+begin_src clojure :results output silent
+(require '[erv.utils.ratios :refer [ratios->scale]]
+         '[erv.visualizers.lattice.v1.lattice :as lattice])
+
+(def centaura
+  "Centaura scale by Kraig Grady"
+  [33/32 9/8 7/6 5/4 4/3 11/8 3/2 14/9 5/3 7/4 15/8 2/1])
+
+(def scale (ratios->scale centaura))
+
+(def centaura-data
+  {:meta {:period 2
+          :scl/name "centaura.scl"
+          :scl/description "Centaura scale by Kraig Grady. 11-limit."}
+   :scale scale})
+
+(def centaura-lattice
+  (lattice/draw-lattice
+   {:id         :centaura
+    :host       "lattice-canvas"
+    :scale-data centaura-data
+    :width      1200
+    :height     800
+    :text-type  :ratios
+    :frame-rate 24
+    :on-close   (fn [] (println "closed"))}))
+#+end_src
+
+In ClojureScript, =:host= must identify an existing DOM element (or its id).
+On the JVM it may be omitted. The default host id is =\"lattice-canvas\"=.
+=draw-lattice= returns the lattice-data atom used by the highlight and update
+functions below.
+
+Instead of =:scale-data= you can pass =:ratios= directly. If you already have a
+scale, use its bounded ratios:
+
+#+begin_src clojure :results output silent
+(lattice/draw-lattice
+ {:id        :centaura-ratios
+  :host      "lattice-canvas"
+  :ratios    (mapv :bounded-ratio scale)
+  :period    2
+  :text-type :factors})
+#+end_src
+
+Custom node labels can be supplied as a map or a function. The function below
+preserves the ratio string in both Clojure and ClojureScript:
+
+#+begin_src clojure :results output silent
+(require '[erv.utils.exact :as exact])
+
+(lattice/draw-lattice
+ {:id         :centaura-labels
+  :host       "lattice-canvas"
+  :scale-data centaura-data
+  :ratio->node-name (fn [ratio] (exact/exact->string ratio))})
+#+end_src
+
+** Options for =draw-lattice=
+
+- =:id= — registry key for creating or reusing a lattice canvas
+- =:scale-data= — a map with =:scale= and optional =:meta=; takes precedence
+  over =:ratios=
+- =:ratios= — a vector of ratio values
+- =:coords= — coordinate map; defaults to =:lattice/coords= in =:scale-data= or
+  =erv.lattice.v2/base-coords=; use =erv.lattice.v2/swap-coords= or
+  =erv.lattice.v2/gen-coords= to build custom maps
+- =:period= — defaults to =:scale-data :meta :period= or 2
+- =:width=, =:height= — initial canvas size
+- =:text-type= — =:ratios= (default) or =:factors=
+- =:ratio->node-name= — optional map or function for custom node labels
+- =:custom-edges= — set of ratios to connect in addition to single-factor
+  edges; defaults to =:lattice/custom-edges= metadata or =#{}=
+- =:frame-rate= — draw rate, default 24
+- =:on-close= — callback (not invoked by Quil in ClojureScript)
+- =:host= — ClojureScript canvas host element or id
+
+The title is derived from the scale metadata: if =:scl/name= is present, the
+title is =\"<name> (<id>)\"=; otherwise it is =\"(<id>)\"=.
+
+The lattice centers and fits itself using the current canvas size when the
+window is resized.
+
+* Highlighting played ratios
+
+Highlight state lives in =:played-notes= and is keyed by ratio. Add and remove
+records with the message-level helpers:
+
+#+begin_src clojure :results output silent
+(lattice/add-played-ratio centaura-lattice
+                         {:ratio 3/2
+                          :group-id :note-a
+                          :color [255 120 80]
+                          :stroke-weight 5})
+
+(lattice/remove-played-ratio centaura-lattice
+                            {:ratio 3/2
+                             :group-id :note-a})
+
+;; Removes every currently highlighted ratio.
+(lattice/remove-all-played-ratios centaura-lattice)
+#+end_src
+
+If =:group-id= is omitted when adding, remove without a group id to remove the
+first stored entry with no group id. Multiple notes for the same ratio are
+stacked; the note with index 0 is drawn last and therefore appears on top.
+The draw defaults for highlights are =:color [170 0 80]= and
+=:stroke-weight 3.5=.
+
+Highlight-only updates do not rebuild the lattice data. They only update the
+=:played-notes= map.
+
+* Updating the lattice
+
+Use =update-ratios!= when the ratio set changes but you want to keep the
+existing lattice canvas and highlight state:
+
+#+begin_src clojure :results output silent
+(lattice/update-ratios!
+ centaura-lattice
+ (mapv :bounded-ratio
+       (ratios->scale [1 9/8 5/4 3/2 2/1])))
+#+end_src
+
+=update-ratios!= recomputes the lattice with the current coordinate map and the
+current =:custom-edges= and =:period=, and preserves =:played-notes=,
+=:ratio->node-name=, and =:text-type=. Creating a new =draw-lattice= for the
+same =:id= instead replaces the state and clears played notes.
+
+* Performance notes
+
+The exact-ratio work is concentrated in lattice construction, not in
+highlight-only messages:
+
+- =ratios->lattice-data= decomposes each ratio once and stores
+  =:numerator=, =:denominator=, =:numer-factors=, and =:denom-factors= on every
+  node. Label and edge calculations reuse this decomposition.
+- Node coordinates are native numbers, and labels are precomputed when the
+  lattice data is built or updated.
+- Highlight messages only update =:played-notes=. Avoid calling
+  =update-ratios!= for highlight-only changes.
+- The draw loop still performs one exact-ratio map lookup per node per frame
+  for =:played-notes=. If that becomes measurable, use a precomputed ratio
+  token or node index in the host application.
+- The lattice builder is O(n²) in the number of nodes. For large lattices this
+  is likely to dominate before the remaining exact arithmetic does.
+
+The MOS performance report, [[file:ratios2-performance.md][ratios2-performance.md]],
+has more detail on the relative cost of exact ratios in ClojureScript.
+
+* Public API
+
+| Name | Arguments | Purpose |
+|------+-----------+---------|
+| =add-played-ratio= | =[state ratio-data]= | Add a highlight record to the state. |
+| =draw-lattice= | =[opts]= | Create or reuse a lattice sketch. |
+| =remove-all-played-ratios= | =[state]= | Clear all highlight records. |
+| =remove-played-ratio= | =[state ratio-data]= | Remove one highlight record. |
+| =update-ratios!= | =[state ratios]= | Rebuild lattice data for a new ratio set. |

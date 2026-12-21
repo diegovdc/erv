@@ -2,9 +2,13 @@
   (:require
    [clojure.test :refer [deftest is testing]]
    [erv.lattice.v2 :refer [base-coords combine-nodes connect-nodes
-                           get-point-data-difference make-connection
+                           custom-connection? get-point-data-difference make-connection
                            ratio->lattice-point ratios->lattice-data
                            ref-ratio-in-ratio-edges? swap-coords]]))
+
+(deftest custom-connection-test
+  (is (nil? (custom-connection? 2 {:ratio 3/2} {:ratio 2} #{})))
+  (is (custom-connection? 2 {:ratio 3/2} {:ratio 2} #{3/2})))
 
 (deftest get-point-data-difference-test
   (is (= {3 2, 5 0}

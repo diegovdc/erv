@@ -1,0 +1,197 @@
+#+TITLE: Horograms
+#+OPTIONS: toc:nil
+
+Horograms render a collection of scales as concentric rings. Each ring is
+divided into one colored cell per interval, and ring labels show the number of
+notes in that scale. The public namespace is =erv.visualizers.horogram.v1.horogram=.
+
+* Phi MOS horogram
+
+#+begin_src clojure :results output silent
+(require '[erv.mos.v3.core :refer [gen->mos-ratios]]
+         '[erv.visualizers.horogram.v1.horogram :as horogram])
+
+(def phi-mos
+  ;; The 1.618 generator is rationalized by gen->mos-ratios. Drop the first
+  ;; (two-note) MOS so the smallest ring has three notes.
+  (->> (gen->mos-ratios 1.618 2 :max-len 100)
+       (drop 1)
+       vec))
+
+(def phi-scales
+  (mapv :scale phi-mos))
+
+(def phi-ls-patterns
+  (mapv #(get-in % [:meta :mos/pattern]) phi-mos))
+
+(def phi-base-colors
+  (horogram/ls-patterns->base-colors
+   {:Ls-patterns phi-ls-patterns}))
+
+(def phi-horogram
+  (horogram/draw-horogram
+   {:id                       :phi-horogram
+    :host                     "horogram"
+    :scales                   phi-scales
+    :period                   2
+    :title                    "Phi MOS horogram"
+    :width                    800
+    :height                   800
+    :frame-rate               24
+    :background-color         [30 0 30]
+    :base-cell-colors         phi-base-colors
+    :ring-border-colors       {0 [255 220 0]}
+    :ring-label-outline-colors {0 [255 255 255]}
+    :on-close                 (fn [] (println "closed"))
+    :on-click
+    (fn [{:keys [index cell-index scale-data note]}]
+      (println "clicked ring" index
+               "cell" cell-index
+               "override color" (:color note)))
+    :on-right-click
+    (fn [{:keys [index scale-data]}]
+      (println "right-clicked ring" index))}))
+#+end_src
+
+In ClojureScript, =:host= must identify an existing DOM element (or its id).
+On the JVM it may be omitted. =draw-horogram= returns the state atom used by
+the setters and getters below; reuse the same =:id= to update an existing
+sketch.
+
+The =:on-click= callback receives:
+
+- =:index= — the ring index
+- =:cell-index= — the cell index within the ring
+- =:scale-data= — the scale for that ring
+- =:note= — ={:color <transient override or nil> :index <cell-index>}=
+
+=:on-right-click= receives =:index= and =:scale-data=. The =:note :color= value
+is the transient override set by =set-cell-color=, not the base or default
+color.
+
+** =draw-horogram= options
+
+- =:id= — registry key used to create, reuse, or update a sketch; defaults to
+  =::horogram=
+- =:scales= or =:scale-data= — the scales to draw
+- =:period= — optional period; defaults to 2, or to the scale-data metadata
+- =:title=, =:width=, =:height=, =:frame-rate=, =:background-color=
+- =:base-cell-colors= — vector of per-ring vectors of per-cell RGB colors
+- =:ring-border-colors= — map of ring index to RGB border color
+- =:ring-label-outline-colors= — map of ring index to RGB label-outline color
+- =:on-click=, =:on-right-click=, =:on-close=
+- =:host= — ClojureScript canvas host element or id
+
+Reusing an =:id= replaces the sketch state, including transient cell
+overrides. If the color maps above are omitted on that update, they are
+cleared. Use the setters below for incremental updates that preserve the
+current scales and other state.
+
+* Colors and highlights
+
+Default cell colors are assigned by interval size. Base colors are applied
+above the defaults, and transient cell overrides are applied last:
+
+#+begin_src text
+transient per-cell override
+        > base cell color
+        > default interval-size color
+#+end_src
+
+The base and override layers are independent. Clearing an override with
+=set-cell-color= reveals the base color; clearing a base color reveals the
+default interval-size color.
+
+#+begin_src clojure :results output silent
+;; Transient override for one cell. nil removes the override.
+(horogram/set-cell-color phi-horogram 0 0 [255 255 255])
+(horogram/set-cell-color phi-horogram 0 0 nil)
+
+;; Read the effective color and the base/default color without the override.
+(horogram/get-cell-color phi-horogram 0 0)
+(horogram/get-base-cell-color phi-horogram 0 0)
+
+;; Replace all base colors in one operation. This preserves transient overrides.
+(horogram/set-base-cell-colors phi-horogram phi-base-colors)
+(horogram/set-base-cell-colors phi-horogram nil)
+
+;; Set or clear the border color for one ring.
+(horogram/set-ring-border-color phi-horogram 0 [255 220 0])
+(horogram/set-ring-border-color phi-horogram 0 nil)
+
+;; Set or clear the number-label outline for one ring.
+(horogram/set-ring-label-outline-color phi-horogram 0 [255 255 255])
+(horogram/set-ring-label-outline-color phi-horogram 0 nil)
+#+end_src
+
+All of these setters trigger a redraw when the sketch is registered.
+=set-base-cell-colors= and the ring-style setters preserve the current scales
+and the transient cell overrides.
+
+* Palette and color helpers
+
+#+begin_src clojure :results output silent
+;; The default palette, written as small/large interval colors.
+horogram/default-interval-colors
+
+;; Default interval-size colors for a scale, in interval order.
+(horogram/scale->default-colors 2 (first phi-scales))
+
+;; Build a base-color scheme from L/s pattern strings. :L-color and :s-color
+;; are optional and default to palette entries 1 and 0 respectively.
+(horogram/ls-patterns->base-colors
+ {:L-color [0 140 255]
+  :s-color [255 135 60]
+  :Ls-patterns ["Ls" "LLs" "sLLL"]})
+#+end_src
+
+- =default-interval-colors= is the default palette, in small/large interval
+  order.
+- =scale->default-colors= accepts =[scale]= or =[period scale]= and returns
+  the default colors in interval order.
+- =ls-patterns->base-colors= accepts a map with =:Ls-patterns= and optional
+  =:L-color= and =:s-color=. Pattern strings use uppercase =L= and lowercase =s=.
+- Base colors are supplied as per-ring vectors of per-cell colors, matching
+  the interval positions of each ring.
+
+* Saving and closing
+
+#+begin_src clojure :results output silent
+;; Save the open sketch.
+(horogram/save-image phi-horogram
+                    "resources/horograms/phi-horogram.png")
+
+;; Create a one-shot image from the same options accepted by draw-horogram.
+;; This form is only supported on the JVM.
+(horogram/save-image
+ {:id       :phi-horogram-one-shot
+  :scales   phi-scales
+  :period   2
+  :width    800
+  :height   800
+  :base-cell-colors phi-base-colors}
+ "resources/horograms/phi-horogram-one-shot.png")
+
+;; Accepts either the state atom or the id. With no argument, closes ::horogram.
+(horogram/close-horogram! phi-horogram)
+#+end_src
+
+Quil does not invoke =:on-close= in ClojureScript, so =close-horogram!= is the
+portable way to explicitly close a registered sketch.
+
+* Public API
+
+| Name | Arguments | Purpose |
+|------+-----------+---------|
+| =close-horogram!= | =([] [id-or-atom])= | Close and unregister a sketch. |
+| =default-interval-colors= | value | Default color palette. |
+| =draw-horogram= | =[opts]= | Create or update a horogram sketch. |
+| =get-base-cell-color= | =[state ring cell]= | Base color or default for a cell. |
+| =get-cell-color= | =[state ring cell]= | Effective color for a cell. |
+| =ls-patterns->base-colors= | =[{...}]= | Build base colors from L/s patterns. |
+| =save-image= | =[state-or-opts path]= | Save a live or one-shot image. |
+| =scale->default-colors= | =([scale] [period scale])= | Default colors in interval order. |
+| =set-base-cell-colors= | =[state colors]= | Replace all base cell colors. |
+| =set-cell-color= | =[state ring cell color]= | Set or clear a transient cell override. |
+| =set-ring-border-color= | =[state ring color]= | Set or clear a ring border color. |
+| =set-ring-label-outline-color= | =[state ring color]= | Set or clear a label outline color. |

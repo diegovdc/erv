@@ -35,14 +35,36 @@
              :else (throw (ex-info "Don't know how to turn value into `exact` instance"
                                    {:value x})))))
 
+#?(:cljs
+   (defn- exact-integer->mantissa-exponent
+     [n]
+     (let [s (e/integer->string n)
+           negative? (str/starts-with? s "-")
+           digits (if negative? (subs s 1) s)
+           len (count digits)
+           keep (min 15 len)
+           mantissa (js/parseFloat (subs digits 0 keep))]
+       [(if negative? -1 1) mantissa (- len keep)])))
+
 (defn exact-ratio->number
+  "Convert an exact ratio to a native double.
+
+  ClojureScript uses scaled 15-digit mantissas so exact ratios whose numerator
+  and denominator exceed the safe-integer range still convert without overflow."
   [eratio]
-  (/ (-> eratio
-         e/numerator
-         e/integer->native)
-     (-> eratio
-         e/denominator
-         e/integer->native)))
+  #?(:clj (/ (-> eratio
+                 e/numerator
+                 e/integer->native)
+             (-> eratio
+                 e/denominator
+                 e/integer->native))
+     :cljs (let [[n-sign n-mantissa n-exp]
+                 (exact-integer->mantissa-exponent (e/numerator eratio))
+                 [d-sign d-mantissa d-exp]
+                 (exact-integer->mantissa-exponent (e/denominator eratio))]
+             (* (* n-sign d-sign)
+                (/ n-mantissa d-mantissa)
+                (pow 10 (- n-exp d-exp))))))
 
 #_(exact-ratio->number (e// (e/native->integer 2)
                             (e/native->integer 3)))
@@ -94,9 +116,37 @@
    coll))
 
 #?(:cljs
+   (defn- decimal-string->exact
+     [s]
+     (let [negative? (str/starts-with? s "-")
+           unsigned (if negative? (subs s 1) s)
+           [mantissa exponent-str] (str/split unsigned #"[eE]" 2)
+           [whole fraction] (str/split mantissa #"\." 2)
+           fraction (or fraction "")
+           digits (str whole fraction)
+           scale (- (if exponent-str (js/parseInt exponent-str 10) 0)
+                    (count fraction))
+           numerator (str (when negative? "-") digits)]
+       (if (neg? scale)
+         (parse-ratio (str numerator "/1" (apply str (repeat (- scale) "0"))))
+         (parse-ratio (str numerator (apply str (repeat scale "0"))))))))
+
+#?(:cljs
    (defn rationalize
-     [num]
-     (let [decimal-places (-> num str (str/split ".") last count)
-           denom (int (pow 10 decimal-places))]
-       (e// (e/native->integer (* denom num))
-            (e/native->integer denom)))))
+     "Convert a finite JavaScript number to an exact integer or ratio.
+
+     With one argument, the number's decimal string is parsed exactly. With
+     `decimal-places`, the number is first rounded with `toFixed` to that many
+     decimal places. This avoids native-integer scaling and correctly handles
+     scientific notation."
+     ([x]
+      (when-not (and (number? x) (js/isFinite x))
+        (throw (ex-info "Can only rationalize finite numbers" {:value x})))
+      (decimal-string->exact (str x)))
+     ([x decimal-places]
+      (when-not (and (number? x) (js/isFinite x))
+        (throw (ex-info "Can only rationalize finite numbers" {:value x})))
+      (when-not (and (int? decimal-places) (<= 0 decimal-places))
+        (throw (ex-info "`decimal-places` must be a non-negative integer"
+                        {:decimal-places decimal-places})))
+      (decimal-string->exact (.toFixed x decimal-places)))))

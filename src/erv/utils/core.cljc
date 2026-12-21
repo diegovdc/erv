@@ -6,7 +6,8 @@
    [clojure.core :as core]
    [clojure.set :as set]
    [clojure.spec.alpha :as s]
-   [erv.utils.exact :as exact.utils]))
+   [erv.utils.exact :as exact.utils]
+   #?(:clj [erv.utils.primes :as primes])))
 
 (defn validate [spec input]
   (or (s/valid? spec input)
@@ -35,17 +36,20 @@
 (defn factors [n]
   (filter #(= 0 (rem n %)) (range 2 n)))
 
-(defn prime-factors [n]
-  (let [_2 (exact.utils/->exact 2)
-        n (exact.utils/->exact n)]
-    (loop [n n
-           divisor _2
-           factors []]
-      (if (< n _2)
-        factors
-        (if (zero? (rem n divisor))
-          (recur (/ n divisor) divisor (conj factors divisor))
-          (recur n (inc divisor) factors))))))
+#?(:clj
+   (def prime-factors #'primes/prime-factors)
+   :cljs
+   (defn prime-factors [n]
+     (let [_2 (exact.utils/->exact 2)
+           n (exact.utils/->exact n)]
+       (loop [n n
+              divisor _2
+              factors []]
+         (if (< n _2)
+           factors
+           (if (zero? (rem n divisor))
+             (recur (/ n divisor) divisor (conj factors divisor))
+             (recur n (inc divisor) factors)))))))
 
 (comment
   (prime-factors (exact.utils/->exact 1))
@@ -182,7 +186,8 @@
       :clj
       (cond
         (intish? ratio) {:numer ratio :denom 1}
-        (ratio? ratio) {:numer (numerator ratio) :denom (denominator ratio)}))))
+        (ratio? ratio) {:numer (bigint (numerator ratio))
+                        :denom (bigint (denominator ratio))}))))
 (comment
   (decompose-ratio 21/16))
 
@@ -226,3 +231,5 @@
      (assoc acc (key-fn m) m))
    {}
    maps))
+
+(defn log2 [n] (/ (Math/log n) (Math/log 2)))

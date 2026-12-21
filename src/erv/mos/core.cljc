@@ -6,19 +6,19 @@
 ;;                  S M N G D R P S
 (def kalyan-fourths [5 4 4 4 4 4 4])
 (def kalayan [2 2 2 1 2 2 1])
-;;S R G M P D N S    índices
+;; S R G M P D N S    indices
 [2 2 2 1 2 2 1]
 ;;S R G m P D N S -- 2->3
 [2 2 1 2 2 2 1]
 ;;S R G M P D n S -- 6->7
 [2 2 2 1 2 1 2]
-;;S R G m P D n S -- 2->3 y 5->6
+;; S R G m P D n S -- 2->3 and 5->6
 [2 2 1 2 2 1 2]
 ;;S R g M P D N S -- 1->2
 [2 1 3 1 2 2 1]
 ;;S R g m P D n S -- 1->2, 2->3
 [2 1 2 2 2 2 1]
-;;S R g m P D n S -- 1->2, 2->3 y 5->6
+;; S R g m P D n S -- 1->2, 2->3 and 5->6
 [2 1 2 2 2 1 2]
 
 (defn marwa-seq []

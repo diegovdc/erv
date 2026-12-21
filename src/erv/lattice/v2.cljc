@@ -69,10 +69,11 @@
 
 (defn custom-connection?
   [period point-data1 point-data2 custom-edges]
-  (let [r1 (->> point-data1 :ratio (period-reduce period))
-        r2 (->> point-data2 :ratio (period-reduce period))]
-    (custom-edges
-     (period-reduce period (/ r1 r2)))))
+  (when (seq custom-edges)
+    (let [r1 (->> point-data1 :ratio (period-reduce period))
+          r2 (->> point-data2 :ratio (period-reduce period))]
+      (custom-edges
+       (period-reduce period (/ r1 r2))))))
 
 (comment
   (custom-connection?

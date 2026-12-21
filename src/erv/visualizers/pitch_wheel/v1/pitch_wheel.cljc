@@ -1,0 +1,209 @@
+(ns erv.visualizers.pitch-wheel.v1.pitch-wheel
+  (:require
+   [erv.visualizers.played-notes :as played-notes]
+   [erv.visualizers.pitch-wheel.v1.state :as state]
+   [quil.core :as q :include-macros true]))
+
+(def ^:private width 600)
+(def ^:private height 600)
+(def ^:private node-size 10)
+(def ^:private ratio-label-offset 20)
+(def ^:private cents-label-offset 24)
+(def ^:private reference-radius 240)
+
+(defn- setup []
+  (q/frame-rate 1))
+
+(defn- set-window-title!
+  [applet title]
+  #?(:clj (try
+            (.setTitle (.getSurface applet) title)
+            (catch Exception _ nil))
+     :cljs nil))
+
+(defn- readable-tangent-angle
+  [angle]
+  (let [tangent (+ angle (/ Math/PI 2))]
+    (if (and (> tangent (/ Math/PI 2))
+             (< tangent (* 1.5 Math/PI)))
+      (- tangent Math/PI)
+      tangent)))
+
+(defn- draw-label
+  [text radius angle]
+  (q/push-matrix)
+  (q/rotate angle)
+  (q/translate radius 0)
+  (q/rotate (- (readable-tangent-angle angle) angle))
+  (q/text text 0 0)
+  (q/pop-matrix))
+
+(defn- wheel-geometry
+  [width height]
+  (let [diam (* 0.8 (min width height))
+        radius (/ diam 2)]
+    {:cx (/ width 2)
+     :cy (/ height 2)
+     :diam diam
+     :radius radius
+     :scale (/ radius reference-radius)}))
+
+(defn- draw*
+  [state]
+  (let [{:keys [scale+added-notes arcs max-arcs analyze-cs? note-angles
+                note-labels interval-labels interval-angles played-notes
+                label-size]}
+        @state
+        {:keys [cx cy diam radius scale]}
+        (wheel-geometry (q/width) (q/height))
+        node-diameter (* node-size scale)
+        ratio-offset (* ratio-label-offset scale)
+        cents-offset (* cents-label-offset scale)
+        arc-base (* 140 scale)
+        arc-step (* 10 scale)]
+    (q/background 0)
+    (q/translate cx cy)
+    (q/stroke 255)
+
+    (q/no-fill)
+    (q/stroke-weight 4)
+    (q/stroke 0 100 0 170)
+
+    (q/stroke 255)
+    (doseq [[angle {:keys [color]}] (map vector note-angles scale+added-notes)]
+      (q/push-matrix)
+      (q/rotate angle)
+      (if color
+        (apply q/stroke color)
+        (q/stroke 255))
+      (q/line 0 0 radius 0)
+      (q/pop-matrix))
+
+    (q/stroke 255)
+
+    ;; Draw a circle at x y with the correct diameter.
+    (q/ellipse 0 0 diam diam)
+
+    (when analyze-cs?
+      (doseq [[i {:keys [start end]}] (take max-arcs (map-indexed vector arcs))]
+        (q/stroke 255 0 0)
+        (let [arc-radius (+ arc-base (* i arc-step))]
+          (q/arc 0 0 arc-radius arc-radius start end))))
+
+    (q/no-stroke)
+    (doseq [[angle {:keys [color]}]
+            (map vector note-angles scale+added-notes)]
+      (q/push-matrix)
+      (q/rotate angle)
+      (if color
+        (apply q/fill color)
+        (q/fill 255))
+      (q/ellipse radius 0 node-diameter node-diameter)
+      (q/pop-matrix))
+
+    (doseq [[angle {:keys [bounded-ratio]}]
+            (map vector note-angles scale+added-notes)]
+      (when-let [notes (not-empty (get played-notes bounded-ratio))]
+        (doseq [{:keys [index color stroke-weight]
+                 :or {color [170 0 80]
+                      stroke-weight 3.5}}
+                (if (vector? notes) (rseq notes) (reverse notes))]
+          (q/push-matrix)
+          (q/rotate angle)
+          (apply q/fill color)
+          (let [diameter (+ node-diameter (* 2 stroke-weight) (* 2 index))]
+            (q/ellipse radius 0 diameter diameter))
+          (q/pop-matrix))))
+
+    (q/fill 255)
+    (q/text-align :center :center)
+    (q/text-size label-size)
+    (doseq [[label angle] (map vector note-labels note-angles)]
+      (draw-label label (+ radius ratio-offset) angle))
+    (doseq [[label angle] (map vector interval-labels interval-angles)]
+      (draw-label label (- radius cents-offset) angle))))
+
+(defn- draw
+  [state]
+  (fn []
+    (draw* state)))
+
+(defonce ^:private pitch-wheels (atom {}))
+
+(defn draw!
+  "Create or reuse a pitch-wheel sketch and return its state atom.
+
+  Options:
+    :id          registry key
+    :scale-data  scale-data map with :scale and optional :meta
+    :ratios      vector of ratios, converted with `ratios->scale`
+    :period      period override; defaults to metadata or 2
+    :added-notes vector of note maps, usually with :bounded-ratio and :color
+    :analyze-cs? when true, compute and draw non-constant-structure arcs
+    :text-type   :ratios (default) or :cents for the note-line labels
+    :label-size  size for note-line and interval labels (default 16)
+    :on-close    callback invoked after the sketch closes
+    :host        ClojureScript canvas host element or id
+
+  Reusing an `:id` updates the existing sketch. Current highlights,
+  `:text-type`, and `:label-size` are preserved unless the display options are
+  supplied in the new config."
+  [{:keys [id scale-data on-close host]
+    :or {on-close (fn [])
+         host "pitch-wheel"}
+    :as config}]
+  (let [existing-pitchwheel (get @pitch-wheels id)
+        previous (some-> existing-pitchwheel :data-atom deref)
+        config (cond-> config
+                 (and previous (not (contains? config :text-type)))
+                 (assoc :text-type (:text-type previous))
+
+                 (and previous (not (contains? config :label-size)))
+                 (assoc :label-size (:label-size previous)))
+        scl-name (-> scale-data :meta :scl/name)
+        title (if scl-name
+                (str scl-name " (" id ")")
+                (str "(" id ")"))
+        data* (cond-> (state/make-state config)
+                previous (assoc :played-notes (:played-notes previous)))
+        state (if existing-pitchwheel
+                (do (reset! (:data-atom existing-pitchwheel) data*)
+                    (:data-atom existing-pitchwheel))
+                (atom data*))
+        applet (if existing-pitchwheel
+                 (:applet existing-pitchwheel)
+                 (q/sketch
+                  :title title
+                  :host host
+                  :settings #(q/smooth 80)
+                  :setup setup
+                  :draw (draw state)
+                  :size [width height]
+                  :features [:resizable]
+                  :on-close (fn []
+                              (when id (swap! pitch-wheels dissoc id))
+                              (on-close))))]
+    (when-not applet
+      (throw (ex-info "Could not create pitch-wheel sketch. In ClojureScript, :host is required."
+                      {:id id :host host})))
+    (when existing-pitchwheel
+      (set-window-title! applet title))
+    (when id
+      (swap! pitch-wheels assoc id {:data-atom state
+                                    :applet applet}))
+    state))
+
+(defn add-played-ratio
+  "Add a highlight record to a pitch-wheel state atom."
+  [state-atom ratio-data]
+  (played-notes/add-played-ratio state-atom ratio-data))
+
+(defn remove-played-ratio
+  "Remove a highlight record from a pitch-wheel state atom."
+  [state-atom ratio-data]
+  (played-notes/remove-played-ratio state-atom ratio-data))
+
+(defn remove-all-played-ratios
+  "Remove every highlight record from a pitch-wheel state atom."
+  [state-atom]
+  (played-notes/remove-all-played-ratios state-atom))

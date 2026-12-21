@@ -5,9 +5,10 @@
    [erv.utils.ratios :refer [ratios->scale]]
    [erv.utils.scale :refer [cross-set dedupe-scale degree-stack diamond
                             find-subset-degrees get-degrees
-                            proportional-chords proportional-difference
-                            rotate-scale scale->stacked-subscale
-                            scale-intervals scale-steps->degrees tritriadic]]))
+                            ji-intervals->scale proportional-chords
+                            proportional-difference rotate-scale
+                            scale->stacked-subscale scale-intervals
+                            scale-steps->degrees tritriadic]]))
 
 (deftest degree-stack-test
   (is (= [0 4 8]

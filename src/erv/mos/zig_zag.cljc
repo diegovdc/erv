@@ -1,0 +1,96 @@
+(ns erv.mos.zig-zag
+  (:require
+   [com.gfredericks.exact :as e]
+   [erv.utils.core :refer [decompose-ratio]]
+   [erv.utils.exact :as exact.utils]))
+
+(defn pattern-1-over-x
+  [max-zig-zags x & {:keys [period] :or {period 2}}]
+  (let [x (double (exact.utils/->native x))
+        period (double (exact.utils/->native period))
+        x (/ (Math/log x) (Math/log period))
+        x (/ 1 x)]
+    (->> (range max-zig-zags)
+         (reduce (fn [acc _]
+                   (let [x (last acc)
+                         x (- x (int x))
+                         x (/ 1 x)]
+                     (conj acc x)))
+                 [x])
+         #_(filter #(>= % 1)))
+    #_(log2 x)))
+
+(comment
+  (pattern-1-over-x 10 11/8))
+
+(defn mediant
+  [start-r end-r]
+  (let [sr (decompose-ratio start-r)
+        er (decompose-ratio end-r)]
+    (e// (e/+ (:numer sr)
+              (:numer er))
+         (e/+ (:denom sr)
+              (:denom er)))))
+
+(comment
+  (mediant 1/2 0))
+
+(defn z
+  [start-r end-r steps]
+  (reduce (fn [acc _]
+            (conj acc (mediant (last acc) end-r)))
+          [start-r]
+          (range steps)))
+
+(comment
+  (z 1 0 3))
+
+(defn zig-zag
+  [max-zig-zags x & {:keys [period] :or {period 2}}]
+  (let [step-pattern (pattern-1-over-x max-zig-zags x {:period period})]
+    (->> step-pattern
+         (reduce (fn [acc steps]
+                   (concat acc
+                           (drop 1 (z (last acc)
+                                      (first (take-last 2 acc))
+                                      (int steps)))))
+                 [(exact.utils/->exact 0) (exact.utils/->exact 1)])
+         (drop 1))))
+
+(comment
+  (zig-zag 2 5/4)
+
+  (->> (zig-zag 2 5/4)
+       flatten
+       (map (comp :denom decompose-ratio))
+       (drop 1)))
+
+(defn mos-sizes
+  [ratio & {:keys [max-zig-zags
+                   max-len
+                   period]
+            :or {max-zig-zags 5
+                 max-len 100
+                 period 2}}]
+  (->> (zig-zag max-zig-zags ratio {:period period})
+       flatten
+       (map (comp exact.utils/->native :denom decompose-ratio))
+       (drop 1)
+       (take-while #(<= % max-len))))
+
+(comment
+  (mos-sizes 12071/5000)
+  (mos-sizes 11461/10000)
+  (mos-sizes 11/4)
+  (zig-zag 5 11/8)
+;; => ((1) (1/2 1/3) (2/5 3/7 4/9 5/11 6/13) (11/24))
+  (require '[erv.mos.v3.core :as mos.v3])
+  (->> (mos.v3/gen->mos-ratios 1.6189094 2
+                               {:sizes (mos-sizes 5/4)})
+       (map #(-> % :meta :size)))
+  [2 3 4 7 10 13 16 19 22 25 28 31 59 87]
+
+  (let [g (rationalize 1.085449605M)]
+    (->> (mos.v3/gen->mos-ratios g 2
+                                 {:sizes (dedupe (mos-sizes g {:max-zig-zags 10}))})
+         (map #(-> % :meta :size)))))

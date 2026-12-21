@@ -1,5 +1,6 @@
 #+TITLE: erv
 #+OPTIONS: toc:nil
+#+STARTUP: show4levels
 
 A library for generating microtonal scales inspired by work and theories of Erv Wilson.
 
@@ -11,8 +12,8 @@ For an introduction to CPS scales:
 - http://www.anaphoria.com/hexany.pdf
 - https://en.xen.wiki/w/Combination_product_set
 
-#+name: readme-cps  :results none
-#+begin_src clojure
+#+name: readme-cps
+#+begin_src clojure :results none
 (require '[erv.cps.core :as cps])
 
 (def my-hexany (cps/make 2 [1 3 5 7]))
@@ -21,10 +22,6 @@ For an introduction to CPS scales:
     ;; add all subsets under the `:subcps` key
     cps/+all-subcps)
 #+end_src
-S: readme-cps  :results none
-: {:meta {:scale :cps, :period 2, :size 6, :cps/size 2, :cps/factors (1 3 5 7), :cps/normalized-by 1, :cps/type "2)4"}, :scale ({:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2, :degree 0} {:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2, :degree 1} {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2, :degree 2} {:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2, :degree 3} {:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2, :degree 4} {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2, :degree 5}), :nodes ({:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}, {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 1}, :archi-set #{:d :a}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}, {:set #{3 5}, :archi-set #{:c :b}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{1 5}, :archi-set #{:c :a}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 3}, :archi-set #{:b :d}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 5}, :archi-set #{:c :d}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 3}, :archi-set #{:b :a}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}}, :simple {#{7 1} #{#{7 5} #{7 3} #{1 5} #{1 3}}, #{7 5} #{#{7 1} #{3 5} #{7 3} #{1 5}}, #{7 3} #{#{7 1} #{7 5} #{3 5} #{1 3}}, #{1 5} #{#{7 1} #{7 5} #{3 5} #{1 3}}, #{1 3} #{#{7 1} #{3 5} #{7 3} #{1 5}}, #{3 5} #{#{7 5} #{7 3} #{1 5} #{1 3}}}}, :subcps {"1)2 of 2)4 7-1.5" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 5 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}, {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}}}, :simple {#{7 1} #{#{7 5}}, #{7 5} #{#{7 1}}}}}, "1)3 of 2)4 1-3.5.7" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 3 5 7), :cps/normalized-by 1, :cps/type "1)3 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}}, :simple {#{7 1} #{#{1 5} #{1 3}}, #{1 5} #{#{7 1} #{1 3}}, #{1 3} #{#{7 1} #{1 5}}}}}, "2)3 of 2)4 1.3.5" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 3 5), :cps/normalized-by 1, :cps/type "2)3 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :graphs {:full {{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}}, :simple {#{3 5} #{#{1 5} #{1 3}}, #{1 5} #{#{3 5} #{1 3}}, #{1 3} #{#{3 5} #{1 5}}}}}, "2)2 of 2)4 3.5" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (3 5), :cps/normalized-by 1, :cps/type "2)2 of 2)4"}, :scale ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)2 of 2)4 5-1.3" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 3 5), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :graphs {:full {{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}}, :simple {#{3 5} #{#{1 5}}, #{1 5} #{#{3 5}}}}}, "2)2 of 2)4 1.7" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (1 7), :cps/normalized-by 1, :cps/type "2)2 of 2)4"}, :scale ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)2 of 2)4 7-1.3" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 3 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}}}, :simple {#{7 1} #{#{7 3}}, #{7 3} #{#{7 1}}}}}, "1)1 of 2)4 1.5" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (1 5), :cps/normalized-by 1, :cps/type "1)1 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "2)3 of 2)4 1.5.7" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 5 7), :cps/normalized-by 1, :cps/type "2)3 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 1} #{#{7 5} #{1 5}}, #{7 5} #{#{7 1} #{1 5}}, #{1 5} #{#{7 1} #{7 5}}}}}, "2)2 of 2)4 1.3" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (1 3), :cps/normalized-by 1, :cps/type "2)2 of 2)4"}, :scale ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)2 of 2)4 5-1.7" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 5 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 5} #{#{1 5}}, #{1 5} #{#{7 5}}}}}, "1)2 of 2)4 3-1.5" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 3 5), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :graphs {:full {{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}}, :simple {#{3 5} #{#{1 3}}, #{1 3} #{#{3 5}}}}}, "1)3 of 2)4 3-1.5.7" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 3 5 7), :cps/normalized-by 1, :cps/type "1)3 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}}, :simple {#{3 5} #{#{7 3} #{1 3}}, #{7 3} #{#{3 5} #{1 3}}, #{1 3} #{#{3 5} #{7 3}}}}}, "1)3 of 2)4 7-1.3.5" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 3 5 7), :cps/normalized-by 1, :cps/type "1)3 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 1} #{#{7 5} #{7 3}}, #{7 5} #{#{7 1} #{7 3}}, #{7 3} #{#{7 1} #{7 5}}}}}, "1)2 of 2)4 1-3.7" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 3 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}}}, :simple {#{7 1} #{#{1 3}}, #{1 3} #{#{7 1}}}}}, "2)2 of 2)4 5.7" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (5 7), :cps/normalized-by 1, :cps/type "2)2 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :nodes ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)2 of 2)4 5-3.7" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (3 5 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}, {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 5} #{#{3 5}}, #{3 5} #{#{7 5}}}}}, "1)2 of 2)4 3-5.7" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (3 5 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}}}, :simple {#{3 5} #{#{7 3}}, #{7 3} #{#{3 5}}}}}, "1)2 of 2)4 1-5.7" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 5 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}}}, :simple {#{7 1} #{#{1 5}}, #{1 5} #{#{7 1}}}}}, "1)1 of 2)4 3.5" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (3 5), :cps/normalized-by 1, :cps/type "1)1 of 2)4"}, :scale ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)3 of 2)4 5-1.3.7" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 3 5 7), :cps/normalized-by 1, :cps/type "1)3 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}, {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 5} #{#{3 5} #{1 5}}, #{3 5} #{#{7 5} #{1 5}}, #{1 5} #{#{7 5} #{3 5}}}}}, "2)3 of 2)4 1.3.7" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (1 3 7), :cps/normalized-by 1, :cps/type "2)3 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}}, :simple {#{7 1} #{#{7 3} #{1 3}}, #{7 3} #{#{7 1} #{1 3}}, #{1 3} #{#{7 1} #{7 3}}}}}, "1)2 of 2)4 7-3.5" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (3 5 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :nodes ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 5} #{#{7 3}}, #{7 3} #{#{7 5}}}}}, "1)1 of 2)4 3.7" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (3 7), :cps/normalized-by 1, :cps/type "1)1 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :nodes ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)2 of 2)4 3-1.7" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 3 7), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {{:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}}, :simple {#{7 3} #{#{1 3}}, #{1 3} #{#{7 3}}}}}, "1)1 of 2)4 1.3" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (1 3), :cps/normalized-by 1, :cps/type "1)1 of 2)4"}, :scale ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "2)3 of 2)4 3.5.7" {:meta {:scale :cps, :period 2, :size 3, :cps/size 2, :cps/factors (3 5 7), :cps/normalized-by 1, :cps/type "2)3 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2}), :nodes ({:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} #{{:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2} {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}}, {:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2} #{{:set #{3 5}, :archi-set #{nil}, :ratio 15, :bounded-ratio 15/8, :bounding-period 2} {:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}}}, :simple {#{7 5} #{#{3 5} #{7 3}}, #{3 5} #{#{7 5} #{7 3}}, #{7 3} #{#{7 5} #{3 5}}}}}, "2)2 of 2)4 3.7" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (3 7), :cps/normalized-by 1, :cps/type "2)2 of 2)4"}, :scale ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :nodes ({:set #{7 3}, :archi-set #{nil}, :ratio 21, :bounded-ratio 21/16, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)1 of 2)4 5.7" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (5 7), :cps/normalized-by 1, :cps/type "1)1 of 2)4"}, :scale ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :nodes ({:set #{7 5}, :archi-set #{nil}, :ratio 35, :bounded-ratio 35/32, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)1 of 2)4 1.7" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (1 7), :cps/normalized-by 1, :cps/type "1)1 of 2)4"}, :scale ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :nodes ({:set #{7 1}, :archi-set #{nil}, :ratio 7, :bounded-ratio 7/4, :bounding-period 2}), :graphs {:full {}, :simple {}}}, "1)2 of 2)4 1-3.5" {:meta {:scale :cps, :period 2, :size 2, :cps/size 2, :cps/factors (1 3 5), :cps/normalized-by 1, :cps/type "1)2 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}), :nodes ({:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} {:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}), :graphs {:full {{:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2} #{{:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2}}, {:set #{1 3}, :archi-set #{nil}, :ratio 3, :bounded-ratio 3/2, :bounding-period 2} #{{:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}}}, :simple {#{1 5} #{#{1 3}}, #{1 3} #{#{1 5}}}}}, "2)2 of 2)4 1.5" {:meta {:scale :cps, :period 2, :size 1, :cps/size 2, :cps/factors (1 5), :cps/normalized-by 1, :cps/type "2)2 of 2)4"}, :scale ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}), :nodes ({:set #{1 5}, :archi-set #{nil}, :ratio 5, :bounded-ratio 5/4, :bounding-period 2}), :graphs {:full {}, :simple {}}}}}
-
-#+RESULTS: read
 
 ** MOS (Moment of Symmetry)
 For an introduction to MOS scales:
@@ -46,7 +43,323 @@ For an introduction to MOS scales:
 
 ** TODO Mt. Meru scales
 ** TODO Constant Structures
-** TODO Lattices
+** Visualizers
+*** Horograms
+Render scales as concentric rings of colored intervals.
+
+#+begin_src clojure :results output silent
+(require '[erv.mos.v3.core :refer [gen->mos-ratios]]
+         '[erv.visualizers.horogram.v1.horogram :as horogram])
+
+;; Phi MOS scales, dropping the two-note scale.
+(def phi-mos
+  (->> (gen->mos-ratios 1.618 2 :max-len 100)
+       (drop 1)
+       vec))
+
+(def phi-scales (mapv :scale phi-mos))
+(def phi-patterns (mapv #(get-in % [:meta :mos/pattern]) phi-mos))
+
+;; Palette helpers.
+horogram/default-interval-colors
+(horogram/scale->default-colors 2 (first phi-scales))
+
+;; Create the sketch.
+(def phi-horogram
+  (horogram/draw-horogram
+   {:id                        :phi-horogram
+    :scales                    phi-scales
+    :period                    2
+    :frame-rate                24
+    :base-cell-colors          (horogram/ls-patterns->base-colors
+                                {:Ls-patterns phi-patterns})
+    :ring-border-colors        {0 [255 220 0]}
+    :ring-label-outline-colors {0 [255 255 255]}}))
+#+end_src
+
+In ClojureScript, add =:host "your-canvas-id"= to the sketch options.
+
+#+begin_src clojure :results output silent
+;; Cell highlights. Base color and default color are independent of overrides.
+(horogram/set-cell-color phi-horogram 0 0 [255 255 255])
+(horogram/get-cell-color phi-horogram 0 0)
+(horogram/get-base-cell-color phi-horogram 0 0)
+(horogram/set-cell-color phi-horogram 0 0 nil)
+
+;; Replace base colors, keeping the current scales and overrides.
+(horogram/set-base-cell-colors
+ phi-horogram
+ (mapv #(horogram/scale->default-colors 2 %) phi-scales))
+
+;; Ring prominence.
+(horogram/set-ring-border-color phi-horogram 0 [255 220 0])
+(horogram/set-ring-label-outline-color phi-horogram 0 [255 255 255])
+
+;; Save and close.
+(horogram/save-image phi-horogram "resources/horograms/phi-horogram.png")
+(horogram/close-horogram! phi-horogram)
+#+end_src
+
+See [[file:doc/horogram.org][Horogram documentation]] for callbacks, one-shot
+saving, update semantics, and the complete consumer API.
+
+*** Lattices
+Draw a 2D ratio lattice and highlight nodes as notes play.
+
+#+begin_src clojure :results output silent
+(require '[erv.utils.ratios :refer [ratios->scale]]
+         '[erv.visualizers.lattice.v1.lattice :as lattice])
+
+(def centaura
+  "Centaura scale by Kraig Grady"
+  [33/32 9/8 7/6 5/4 4/3 11/8 3/2 14/9 5/3 7/4 15/8 2/1])
+
+(def scale (ratios->scale centaura))
+
+(def centaura-data
+  {:meta {:period 2
+          :scl/name "centaura.scl"
+          :scl/description "Centaura scale by Kraig Grady. 11-limit."}
+   ;only the :scale key is really necessary
+   :scale scale})
+
+(def centaura-lattice
+  (lattice/draw-lattice
+   {:id        :demo
+    :scale-data centaura-data
+    :width     1200
+    :height    800
+    :text-type :ratios}))
+#+end_src
+
+=draw-lattice= accepts either =:scale-data= or =:ratios=:
+
+- =:scale-data= — a map with =:scale= and optional =:meta=. The period can be
+  read from =:meta {:period ...}=; metadata can also supply =:scl/name=,
+  =:lattice/coords=, and =:lattice/custom-edges=. =:scale-data= takes
+  precedence over =:ratios=.
+- =:ratios= — a sequence of ratio values. There is no metadata in this form, so
+  pass =:period= when it is not 2.
+
+#+begin_src clojure :results output silent
+;; A bare ratio vector, using the bounded ratios from the scale above.
+(lattice/draw-lattice
+ {:id     :centaura-ratios
+  :ratios (mapv :bounded-ratio scale)
+  :period 2})
+#+end_src
+
+#+begin_src clojure :results output silent
+;; Add and remove note highlights while the lattice is open.
+(lattice/add-played-ratio centaura-lattice
+                         {:ratio 3/2
+                          :group-id :note-0
+                          :color [255 120 80]})
+(lattice/remove-played-ratio centaura-lattice
+                            {:ratio 3/2
+                             :group-id :note-0})
+(lattice/remove-all-played-ratios centaura-lattice)
+
+;; Rebuild the lattice for a different ratio set.
+(lattice/update-ratios!
+ centaura-lattice
+ (mapv :bounded-ratio (ratios->scale [1 9/8 5/4 3/2 2/1])))
+#+end_src
+
+The lattice refits to the live canvas size when the window is resized.
+
+In ClojureScript, the default host id is =\"lattice-canvas\"=, so the page
+needs an element with that id (or pass =:host=).
+
+**** Custom node names
+
+Use =:ratio->node-name= to replace the default ratio labels. This example names
+the Centaura notes as pitches relative to A4:
+
+Using =centaura-data= from above:
+
+#+begin_src clojure :results output silent
+(require '[erv.utils.conversions :as conversions]
+         '[erv.utils.exact :as exact]
+         '[erv.visualizers.lattice.v1.lattice :as lattice])
+
+(defn ratio->pitch-name [ratio]
+  (conversions/cps->name2 ratio))
+
+(lattice/draw-lattice
+ {:id :demo
+  :scale-data centaura-data
+  :ratio->node-name ratio->pitch-name})
+#+end_src
+
+**** Custom coordinates
+
+Swap the coordinates of primes 5 and 7 in Centaura with =swap-coords=:
+
+Using =centaura-data= from above:
+
+#+begin_src clojure :results output silent
+(require '[erv.lattice.v2 :as lattice-core]
+         '[erv.visualizers.lattice.v1.lattice :as lattice])
+
+(def centaura-swapped-coords
+  (lattice-core/swap-coords lattice-core/base-coords [[5 7]]))
+
+(lattice/draw-lattice
+ {:id :demo
+  :scale-data centaura-data
+  :coords centaura-swapped-coords})
+#+end_src
+
+Custom coordinates are preserved by =update-ratios!=.
+
+**** Generated coordinates for any prime
+
+=gen-coords= builds a coordinate map for any prime subgroup. The period prime
+must be present; the other primes are laid out by the generator.
+
+This example uses the h31o7 scale:
+
+#+begin_src clojure :results output silent
+(require '[erv.lattice.v2 :as lattice-core]
+         '[erv.visualizers.lattice.v1.lattice :as lattice])
+
+(def h31o7
+  [1 31/28
+   (* 31/28 31/28)
+   (* 3/2 31/28)
+   (* 3/2 31/28 31/28)
+   (* 7/6 31/28)
+   (* 7/6 31/28 31/28)])
+
+(def h31o7-coords
+  (lattice-core/gen-coords 2 40 [2 3 7 31]))
+
+(lattice/draw-lattice
+ {:id :h31o7-generated
+  :ratios h31o7
+  :period 2
+  :coords h31o7-coords})
+#+end_src
+
+**** Non-2 period and custom edges
+
+Pass a different period and include its prime in the coordinate subgroup. Also create custom edges for the =17/7= interval.
+
+#+begin_src clojure :results output silent
+(require '[erv.lattice.v2 :as lattice-core]
+         '[erv.utils.ratios :refer [ratios->scale]]
+         '[erv.visualizers.lattice.v1.lattice :as lattice])
+
+(def tritavic-17o7
+  (->> (let [cell [1 17/7 4/3]]
+         (concat cell
+                 (map #(* 3/2 %) cell)
+                 (map #(* 3/2 4/3 %) cell)))
+       (ratios->scale 3)
+       (map :ratio)
+       sort
+       (dedupe)))
+
+(lattice/draw-lattice
+ {:id :tritavic-17o7
+  :ratios tritavic-17o7
+  :period 3
+  :custom-edges #{17/7}
+  :coords (lattice-core/gen-coords 3 40 [2 3 7 17])})
+#+end_src
+
+
+**** Full documentation
+See [[file:doc/lattice.org][Lattice visualizer documentation]] for custom
+edges, labels, coordinates, and performance notes.
+
+*** Pitch wheel
+Draw a scale around a circle with each note's ratio or cumulative cents on its
+line, adjacent interval sizes in cents, and optional non-constant-structure
+arcs.
+
+#+begin_src clojure :results output silent
+(require '[erv.cps.core :as cps]
+         '[erv.utils.ratios :refer [ratios->scale]]
+         '[erv.visualizers.pitch-wheel.v1.pitch-wheel :as pitch-wheel])
+
+(def cps-scale
+  "Wilson's  1.3.7.9.11.15 Eikosany"
+  {:scale (ratios->scale
+           [45/44 35/33 12/11 7/6 105/88 5/4 14/11 4/3 15/11 35/24 3/2 14/9 35/22 5/3 56/33 7/4 20/11 15/8 21/11 2/1])})
+
+(def pitch-wheel*
+  (pitch-wheel/draw!
+    {:id          :my-pw
+     :scale-data cps-scale
+     :analyze-cs? true
+     :text-type   :ratios
+     :label-size  16
+     ;; Wilson made his Eiksoany a CS by adding two tones
+     :added-notes (->> [140/99 ;; remove the comment to see the CS
+                        9/8]
+                       (ratios->scale 2)
+                       (map #(assoc % :color [255 0 0])))}))
+#+end_src
+
+=draw!= accepts either =:scale-data= or =:ratios=:
+
+- =:scale-data= — a map with =:scale= and optional =:meta=. The period can be
+  read from =:meta {:period ...}=; metadata also supplies =:scl/name=.
+  =:scale-data= takes precedence over =:ratios=.
+- =:ratios= — a sequence of ratio values. There is no metadata in this form, so
+  pass =:period= when it is not 2.
+
+#+begin_src clojure :results output silent
+(pitch-wheel/draw!
+ {:id     :my-pw-ratios
+  :ratios [1 9/8 5/4 3/2 2/1]
+  :period 2})
+#+end_src
+
+#+begin_src clojure :results output silent
+;; Drawing again with the same id updates the existing sketch, preserving
+;; highlights, :text-type, and :label-size unless overridden.
+(pitch-wheel/draw!
+ {:id          :my-pw
+  :scale-data  cps-scale
+  :analyze-cs? true
+  :added-notes (->> [9/8 19/16]
+                    (ratios->scale 2)
+                    (map #(assoc % :color [0 255 0])))})
+#+end_src
+
+
+#+begin_src clojure :results output silent
+;; Highlight note nodes while they sound. This is the same API as the lattice.
+(pitch-wheel/add-played-ratio pitch-wheel*
+                             {:ratio 3/2
+                              :group-id :note-0
+                              :color [255 120 80]})
+(pitch-wheel/remove-played-ratio pitch-wheel*
+                                {:ratio 3/2
+                                 :group-id :note-0})
+(pitch-wheel/remove-all-played-ratios pitch-wheel*)
+#+end_src
+
+With =:analyze-cs? true=, the red arcs mark non-constant-structure (non-CS)
+intervals: intervals whose occurrences do not always span the same number of
+scale steps.
+
+Use =:text-type :cents= to show cumulative cents instead of ratios on the note
+lines. =:label-size= sets the size of both the note and interval labels; the
+default is 16.
+
+The wheel tracks the live canvas size and stays circular when the window is
+resized.
+
+In ClojureScript, the default host id is ="pitch-wheel"=, so the page needs an
+element with that id (or pass =:host=).
+
+See [[file:doc/pitch-wheel.org][Pitch wheel documentation]] for ratios input,
+state details, and performance notes.
+
 ** TODO EDOs
 ** TODO Scale utilities
 ** TODO Beating analyzer
