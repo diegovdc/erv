@@ -1,6 +1,6 @@
-(ns erv.horogram.v1.core-test
+(ns erv.visualizers.horogram.v1.horogram-test
   (:require [clojure.test :refer [deftest is]]
-            [erv.horogram.v1.core :as subject]
+            [erv.visualizers.horogram.v1.horogram :as subject]
             [quil.core :as q]))
 
 (deftest scale->intervals-data-test

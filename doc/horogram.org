@@ -3,13 +3,13 @@
 
 Horograms render a collection of scales as concentric rings. Each ring is
 divided into one colored cell per interval, and ring labels show the number of
-notes in that scale. The public namespace is =erv.horogram.v1.core=.
+notes in that scale. The public namespace is =erv.visualizers.horogram.v1.horogram=.
 
 * Phi MOS horogram
 
 #+begin_src clojure :results output silent
 (require '[erv.mos.v3.core :refer [gen->mos-ratios]]
-         '[erv.horogram.v1.core :as horogram])
+         '[erv.visualizers.horogram.v1.horogram :as horogram])
 
 (def phi-mos
   ;; The 1.618 generator is rationalized by gen->mos-ratios. Drop the first

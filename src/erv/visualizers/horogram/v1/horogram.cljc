@@ -1,4 +1,4 @@
-(ns erv.horogram.v1.core
+(ns erv.visualizers.horogram.v1.horogram
   "Single-sector horogram rendering.
 
   A horogram is drawn from a vector of scale-data maps, each of which is shaped

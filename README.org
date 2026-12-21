@@ -49,7 +49,7 @@ Render scales as concentric rings of colored intervals.
 
 #+begin_src clojure :results output silent
 (require '[erv.mos.v3.core :refer [gen->mos-ratios]]
-         '[erv.horogram.v1.core :as horogram])
+         '[erv.visualizers.horogram.v1.horogram :as horogram])
 
 ;; Phi MOS scales, dropping the two-note scale.
 (def phi-mos
@@ -184,7 +184,7 @@ Using =centaura-data= from above:
          '[erv.visualizers.lattice.v1.lattice :as lattice])
 
 (defn ratio->pitch-name [ratio]
-  (conversions/cps->name* (* 440 (exact/->native ratio))))
+  (conversions/cps->name2 ratio))
 
 (lattice/draw-lattice
  {:id :demo
