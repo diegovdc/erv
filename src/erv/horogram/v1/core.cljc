@@ -11,7 +11,7 @@
             [quil.core :as q :include-macros true]
             [com.gfredericks.exact :as e]))
 
-(defonce horograms
+(defonce ^:private horograms
   (atom {}))
 
 (def ^:private default-background-color
@@ -23,7 +23,7 @@
 (def ^:private label-outline-offsets
   [[-1 0] [1 0] [0 -1] [0 1] [-1 -1] [1 -1] [-1 1] [1 1]])
 
-(defn draw-sector
+(defn- draw-sector
   ([cx cy inner-r outer-r start-angle end-angle color]
    (draw-sector cx cy inner-r outer-r start-angle end-angle color nil))
   ([cx cy inner-r outer-r start-angle end-angle color border-color]
@@ -51,7 +51,7 @@
      (q/end-shape :close)
      (q/pop-style))))
 
-(defn draw-segment-lines
+(defn- draw-segment-lines
   ([cx cy inner-r outer-r interval-data]
    (draw-segment-lines cx cy inner-r outer-r interval-data nil))
   ([cx cy inner-r outer-r
@@ -70,7 +70,7 @@
            (+ cx (* outer-r (q/cos end-angle)))
            (+ cy (* outer-r (q/sin end-angle))))))
 
-(defn ratio->radians
+(defn- ratio->radians
   ([ratio] (ratio->radians ratio 2))
   ([ratio period-ratio]
    (let [degrees (- (* 360 (/ (convo/ratio->cents ratio)
@@ -78,7 +78,7 @@
      #?(:clj (Math/toRadians degrees)
         :cljs (* degrees (/ Math/PI 180))))))
 
-(defn draw-segment
+(defn- draw-segment
   ([cx cy inner-r outer-r interval-data]
    (draw-segment cx cy inner-r outer-r interval-data nil))
   ([cx cy inner-r outer-r {:keys [start-angle end-angle color]
@@ -110,13 +110,13 @@
                                 (* (exact/->native a) (exact/->native b)))
              :else (* (exact/->native a) (exact/->native b)))))
 
-(defn maybe-round-interval
+(defn- maybe-round-interval
   [interval*]
   (if (exact/exact? interval*)
     interval*
     (round2 5 interval*)))
 
-(defn scale->intervals-data
+(defn- scale->intervals-data
   [period scale]
   (->> (concat scale
                [(first scale)])
@@ -143,7 +143,7 @@
   [[255 135 60] [0 140 255] [0 190 190] [255 80 150]
    [0 180 80] [190 60 220] [230 200 0] [140 200 60]])
 
-(defn add-interval-colors
+(defn- add-interval-colors
   "Assign deterministic colors to distinct interval sizes.
 
   A two-interval scale uses the first two colors (small and large); additional
@@ -226,7 +226,7 @@
     (doseq [interval-data intervals-data]
       (draw-segment-lines cx cy inner-r outer-r interval-data border-color))))
 
-(defn draw-ring
+(defn- draw-ring
   ([cx cy inner-r outer-r period scale]
    (draw-ring cx cy inner-r outer-r period scale nil))
   ([cx cy inner-r outer-r period scale cell-colors]
@@ -247,7 +247,7 @@
   (q/ellipse cx cy (* 2 outer-r) (* 2 outer-r))
   (q/pop-style))
 
-(defn draw-ring-labels
+(defn- draw-ring-labels
   ([x y label]
    (draw-ring-labels x y label nil))
   ([x y label outline-color]
@@ -296,7 +296,7 @@
         ring-width (max 1 (min 40 (/ (- radius 10) (inc (count rings)))))]
     {:cx cx :cy cy :ring-width ring-width}))
 
-(defn draw
+(defn- draw
   "Draw a horogram from its state map.
 
   The radius is derived from the current Quil canvas width and height, so the
@@ -489,9 +489,22 @@
   Omitted ring border and label outline maps also clear those styles; use
   `set-ring-border-color` and `set-ring-label-outline-color` for incremental
   updates."
-  [{:keys [id scale-data scales period title width height frame-rate background-color
-           base-cell-colors ring-border-colors ring-label-outline-colors
-           on-close host on-click on-right-click]
+  [{:keys [scales               ;; at least one of :scales or :scale-data
+           scale-data           ;; at least one of :scales or :scale-data
+           id                   ;; optional
+           period               ;; optional
+           title                ;; optional
+           width                ;; optional
+           height               ;; optional
+           frame-rate           ;; optional
+           background-color     ;; optional
+           base-cell-colors     ;; optional
+           ring-border-colors   ;; optional
+           ring-label-outline-colors ;; optional
+           on-click             ;; optional
+           on-right-click       ;; optional
+           on-close             ;; optional
+           host]                ;; optional (required by Quil in ClojureScript)
     :or {width 800 height 800 frame-rate 1 on-close (fn [])}}]
   (let [id (or id ::horogram)
         title (horogram-title id title)

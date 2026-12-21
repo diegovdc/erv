@@ -5,7 +5,7 @@
 
 (deftest scale->intervals-data-test
   (let [scale [{:bounded-ratio 1} {:bounded-ratio 3/2}]
-        intervals (subject/scale->intervals-data 2 scale)]
+        intervals (#'subject/scale->intervals-data 2 scale)]
     (is (= [3/2 4/3] (mapv :interval intervals)))
     (is (= {:bounded-ratio 1} (:start-note (first intervals))))
     (is (= {:bounded-ratio 3/2} (:end-note (first intervals))))))
@@ -71,8 +71,8 @@
            (first @calls)))))
 
 (deftest cell-color-overrides-test
-  (let [intervals (-> [{:interval 3/2} {:interval 4/3}]
-                      subject/add-interval-colors)
+  (let [intervals (#'subject/add-interval-colors
+                   [{:interval 3/2} {:interval 4/3}])
         result (#'subject/apply-cell-colors intervals {1 [255 0 0]})]
     (is (= [[0 140 255] [255 0 0]]
            (mapv :color result)))
@@ -82,7 +82,7 @@
   (let [id ::set-cell-color-test
         data-atom (atom {:id id :cell-colors {}})]
     (try
-      (swap! subject/horograms assoc id {:data-atom data-atom})
+      (swap! (var-get #'subject/horograms) assoc id {:data-atom data-atom})
       (is (= {:color [255 0 0] :index 1}
              (subject/set-cell-color data-atom 0 1 [255 0 0])))
       (is (= {0 {1 [255 0 0]}} (:cell-colors @data-atom)))
@@ -95,7 +95,7 @@
       (is (= {} (:cell-colors @data-atom)))
       (is (= {} (:cell-colors (#'subject/horogram-state {}))))
       (finally
-        (swap! subject/horograms dissoc id)))))
+        (swap! (var-get #'subject/horograms) dissoc id)))))
 
 
 (defn- base-color-test-state
@@ -129,8 +129,8 @@
                 {:Ls-patterns ["Lx"]}))))
 
 (deftest base-and-override-precedence-test
-  (let [intervals (-> [{:interval 3/2} {:interval 4/3}]
-                      subject/add-interval-colors)
+  (let [intervals (#'subject/add-interval-colors
+                   [{:interval 3/2} {:interval 4/3}])
         result (-> intervals
                    (#'subject/apply-cell-colors [[255 0 0] nil])
                    (#'subject/apply-cell-colors {1 [0 255 0]}))]
@@ -202,7 +202,7 @@
           (is (= {0 [255 255 0]} (:ring-label-outline-colors @state)))
           (is (= [255 0 0] (subject/get-cell-color state 0 0)))))
       (finally
-        (swap! subject/horograms dissoc id)))))
+        (swap! (var-get #'subject/horograms) dissoc id)))))
 
 (deftest ring-style-setters-test
   (let [id ::ring-style-setters-test
@@ -210,7 +210,7 @@
                          :ring-border-colors {}
                          :ring-label-outline-colors {}})]
     (try
-      (swap! subject/horograms assoc id {:data-atom data-atom})
+      (swap! (var-get #'subject/horograms) assoc id {:data-atom data-atom})
       (is (nil? (subject/set-ring-border-color data-atom 0 [255 255 0])))
       (is (= {0 [255 255 0]} (:ring-border-colors @data-atom)))
       (subject/set-ring-border-color data-atom 1 [0 255 0])
@@ -223,7 +223,7 @@
       (subject/set-ring-label-outline-color data-atom 0 nil)
       (is (= {} (:ring-label-outline-colors @data-atom)))
       (finally
-        (swap! subject/horograms dissoc id)))))
+        (swap! (var-get #'subject/horograms) dissoc id)))))
 
 (deftest ring-style-defaults-test
   (is (= {} (:ring-border-colors (#'subject/horogram-state {}))))
@@ -262,12 +262,12 @@
                   q/fill (fn [& args] (swap! fill-calls conj args))
                   q/text-size (fn [& _] nil)
                   q/text-align (fn [& _] nil)]
-      (subject/draw-ring-labels 10 20 "7" [255 255 0])
+      (#'subject/draw-ring-labels 10 20 "7" [255 255 0])
       (is (= 9 (count @text-calls)))
       (is (= ["7" 10 20] (last @text-calls)))
       (is (= [255 255 0] (first @fill-calls)))
       (reset! text-calls [])
-      (subject/draw-ring-labels 10 20 "7")
+      (#'subject/draw-ring-labels 10 20 "7")
       (is (= 1 (count @text-calls)))
       (is (= ["7" 10 20] (first @text-calls))))))
 
@@ -281,7 +281,7 @@
     (#'subject/handle-click-at! callbacks 800 800 460 400 :left)
     (is (= {:color nil :index 0} (:note (first @calls))))))
 (deftest add-interval-colors-test
-  (let [intervals (subject/add-interval-colors
+  (let [intervals (#'subject/add-interval-colors
                    [{:interval 3/2}
                     {:interval 4/3}
                     {:interval 3/2}])]
@@ -289,7 +289,7 @@
            (mapv :color intervals)))))
 
 (deftest extra-interval-colors-test
-  (let [intervals (subject/add-interval-colors
+  (let [intervals (#'subject/add-interval-colors
                    [{:interval 5/4}
                     {:interval 4/3}
                     {:interval 3/2}])]
@@ -326,23 +326,23 @@
         close! #(swap! close-count inc)
         data-atom (atom {:id id})]
     (try
-      (swap! subject/horograms assoc id {:data-atom data-atom
+      (swap! (var-get #'subject/horograms) assoc id {:data-atom data-atom
                                          :close! close!})
       (is (nil? (subject/close-horogram! data-atom)))
       (is (= 1 @close-count))
-      (is (nil? (get @subject/horograms id)))
+      (is (nil? (get @(var-get #'subject/horograms) id)))
       (subject/close-horogram! id)
       (is (= 1 @close-count))
       (finally
-        (swap! subject/horograms dissoc id)))))
+        (swap! (var-get #'subject/horograms) dissoc id)))))
 
 (deftest close-default-horogram-test
   (let [count (atom 0)
         close! #(swap! count inc)
         id ::subject/horogram]
     (try
-      (swap! subject/horograms assoc id {:close! close!})
+      (swap! (var-get #'subject/horograms) assoc id {:close! close!})
       (subject/close-horogram!)
       (is (= 1 @count))
       (finally
-        (swap! subject/horograms dissoc id)))))
+        (swap! (var-get #'subject/horograms) dissoc id)))))

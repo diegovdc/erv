@@ -17,7 +17,7 @@
     "music theory"
   ],
   "devDependencies": {
-    "shadow-cljs": "3.2.1"
+    "shadow-cljs": "3.6.0"
   },
   "license": "GNU GLP v3.0",
   "dependencies": {}

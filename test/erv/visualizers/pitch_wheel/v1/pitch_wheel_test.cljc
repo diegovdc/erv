@@ -1,0 +1,172 @@
+(ns erv.visualizers.pitch-wheel.v1.pitch-wheel-test
+  (:require
+   [clojure.test :refer [deftest is testing]]
+   [erv.utils.exact :as exact]
+   [erv.utils.ratios :refer [ratios->scale]]
+   [erv.visualizers.pitch-wheel.v1.state :as state]
+   #?(:clj [erv.visualizers.pitch-wheel.v1.pitch-wheel :as pitch-wheel])
+   #?(:clj [quil.core :as q])))
+
+(defn- r
+  ([n] #?(:clj n :cljs (exact/->exact n)))
+  ([n d] #?(:clj (/ n d)
+            :cljs (exact/parse-ratio (str n "/" d)))))
+
+(defn- close? [a b]
+  #?(:clj (< (Math/abs (- a b)) 1e-9)
+     :cljs (< (js/Math.abs (- a b)) 1e-9)))
+
+(deftest ratio->radians-test
+  (is (close? (/ #?(:clj Math/PI :cljs js/Math.PI) -2)
+               (state/ratio->radians (r 1)))))
+
+(deftest concat-scales-test
+  (let [a {:bounded-ratio (r 1) :bounding-period (r 2)}
+        b {:bounded-ratio (r 3 2) :bounding-period (r 2)}
+        duplicate-b {:bounded-ratio (r 3 2) :bounding-period (r 2)
+                     :color [255 0 0]}
+        c {:bounded-ratio (r 2) :bounding-period (r 2)}]
+    (is (= [a b c]
+           (state/concat-scales [a b duplicate-b] [c])))))
+
+(deftest make-state-test
+  (let [ratios [(r 1) (r 9 8) (r 5 4) (r 3 2)]
+        added-notes [{:bounded-ratio (r 7 4) :color [255 0 0]}]
+        result (state/make-state {:ratios ratios
+                                  :period (r 2)
+                                  :added-notes added-notes})]
+    (is (= (r 2) (:period result)))
+    (is (= 5 (count (:scale+added-notes result))))
+    (is (= (count (:scale+added-notes result))
+           (count (:note-angles result))))
+    (is (= ["1" "9/8" "5/4" "3/2" "7/4"] (:note-labels result)))
+    (is (= 5 (count (:interval-labels result))))
+    (is (= 5 (count (:interval-angles result))))
+    (is (close? 1200.0 (reduce + (:interval-cents result))))
+    (is (= {} (:played-notes result)))
+    (is (= :ratios (:text-type result)))
+    (is (= 16 (:label-size result)))
+    (is (= added-notes (:added-notes result)))
+    (is (empty? (:arcs result)))
+    (is (= 0 (:total-arcs result)))
+    (is (some #(= (r 7 4) (:bounded-ratio %))
+              (:scale+added-notes result)))))
+
+(deftest make-state-from-scale-data-test
+  (let [scale-data {:meta {:period (r 2)
+                           :scl/name "test.scl"}
+                    :scale (ratios->scale (r 2) [(r 1) (r 9 8) (r 3 2)])}
+        result (state/make-state {:scale-data scale-data})]
+    (is (= (r 2) (:period result)))
+    (is (= 3 (count (:scale+added-notes result))))
+    (is (= 3 (count (:note-angles result))))))
+
+(deftest make-state-cents-labels-test
+  (let [result (state/make-state {:ratios [(r 1) (r 3 2)]
+                                  :period (r 2)
+                                  :text-type :cents
+                                  :label-size 18})]
+    (is (= :cents (:text-type result)))
+    (is (= 18 (:label-size result)))
+    (is (= ["0.00" "701.96"] (:note-labels result)))))
+
+(deftest make-state-arcs-test
+  (let [result (state/make-state {:ratios [(r 1) (r 9 8) (r 5 4) (r 3 2)]
+                                  :period (r 2)
+                                  :analyze-cs? true})]
+    (is (seq (:arcs result)))
+    (is (= (count (:arcs result)) (:total-arcs result)))
+    (is (= 4 (:total-arcs result)))))
+
+#?(:clj
+   (deftest draw!-test
+     (let [id ::draw-test
+           sketch-options (atom nil)]
+       (try
+         (with-redefs [q/sketch (fn [& opts]
+                                  (reset! sketch-options (apply hash-map opts))
+                                  ::fake-applet)]
+           (let [data-atom (pitch-wheel/draw!
+                            {:id id
+                             :scale-data {:meta {:period 2
+                                                 :scl/name "test.scl"}
+                                          :scale (ratios->scale 2 [1 9/8 5/4 3/2])}
+                             :analyze-cs? true})]
+             (is (instance? clojure.lang.Atom data-atom))
+             (is (= (str "test.scl (" id ")")
+                    (:title @sketch-options)))
+             (is (= "pitch-wheel" (:host @sketch-options)))
+             (is (= [600 600] (:size @sketch-options)))
+             (is (= [:resizable] (:features @sketch-options)))
+             (is (= ::fake-applet
+                    (:applet (get @(var-get #'pitch-wheel/pitch-wheels) id))))
+             (is (seq (:arcs @data-atom)))))
+         (finally
+           (swap! (var-get #'pitch-wheel/pitch-wheels) dissoc id))))))
+
+#?(:clj
+   (deftest wheel-geometry-test
+     (let [wide (#'pitch-wheel/wheel-geometry 1000 600)
+           square (#'pitch-wheel/wheel-geometry 800 800)]
+       (is (close? 500 (:cx wide)))
+       (is (close? 300 (:cy wide)))
+       (is (close? 480 (:diam wide)))
+       (is (close? 240 (:radius wide)))
+       (is (close? 1 (:scale wide)))
+       (is (close? 400 (:cx square)))
+       (is (close? 400 (:cy square)))
+       (is (close? 640 (:diam square)))
+       (is (close? 320 (:radius square)))
+       (is (close? (/ 4 3) (:scale square))))))
+
+#?(:clj
+   (deftest highlight-test
+     (let [state-atom (atom (state/make-state {:ratios [1 9/8 5/4 3/2]
+                                               :period 2}))
+           _ (pitch-wheel/add-played-ratio
+              state-atom
+              {:ratio 3/2
+               :group-id :note-a
+               :color [255 0 0]})]
+       (is (= {:ratio 3/2
+               :group-id :note-a
+               :color [255 0 0]
+               :index 0}
+              (first (get-in @state-atom [:played-notes 3/2]))))
+       (pitch-wheel/remove-played-ratio state-atom
+                                        {:ratio 3/2 :group-id :note-a})
+       (is (empty? (get-in @state-atom [:played-notes 3/2])))
+       (pitch-wheel/add-played-ratio state-atom
+                                     {:ratio 3/2 :group-id :note-b})
+       (pitch-wheel/remove-all-played-ratios state-atom)
+       (is (= {} (:played-notes @state-atom))))))
+
+#?(:clj
+   (deftest draw!-preserves-state-test
+     (let [id ::preserve-test
+           sketch-options (atom nil)]
+       (try
+         (with-redefs [q/sketch (fn [& opts]
+                                  (reset! sketch-options (apply hash-map opts))
+                                  ::fake-applet)]
+           (let [first-atom (pitch-wheel/draw!
+                             {:id id
+                              :ratios [1 9/8 5/4 3/2]
+                              :period 2
+                              :text-type :cents
+                              :label-size 18})]
+             (pitch-wheel/add-played-ratio first-atom
+                                           {:ratio 3/2 :group-id :note-a})
+             (let [second-atom (pitch-wheel/draw!
+                                {:id id
+                                 :ratios [1 9/8 5/4 3/2 5/3]
+                                 :period 2})]
+               (is (identical? first-atom second-atom))
+               (is (= {:ratio 3/2 :group-id :note-a :index 0}
+                      (first (get-in @second-atom [:played-notes 3/2]))))
+               (is (= :cents (:text-type @second-atom)))
+               (is (= 18 (:label-size @second-atom)))
+               (is (some #(= 5/3 (:bounded-ratio %))
+                         (:scale+added-notes @second-atom))))))
+         (finally
+           (swap! (var-get #'pitch-wheel/pitch-wheels) dissoc id))))))

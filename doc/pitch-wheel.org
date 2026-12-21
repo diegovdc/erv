@@ -1,0 +1,182 @@
+#+TITLE: Pitch wheel
+#+OPTIONS: toc:nil
+
+The pitch wheel draws a scale around a circle, with one radial line per note,
+its ratio or cumulative cents on the line, adjacent intervals in cents, and
+optional arcs for non-constant-structure intervals. The public namespace is
+=erv.visualizers.pitch-wheel.v1.pitch-wheel=.
+
+When =:analyze-cs?= is true, the red arcs mark non-constant-structure (non-CS)
+intervals: intervals whose occurrences do not always span the same number of
+scale steps.
+
+* CPS example
+
+#+begin_src clojure :results output silent
+(require '[erv.cps.core :as cps]
+         '[erv.utils.ratios :refer [ratios->scale]]
+         '[erv.visualizers.pitch-wheel.v1.pitch-wheel :as pitch-wheel])
+
+(def cps-scale
+  (update-in (cps/make 2 [1 3 5 7 11] :norm-fac 77)
+             [:meta] assoc :scl/name "my-cps.scl"))
+
+(def added-notes
+  (->> [57/49 19/16]
+       (ratios->scale 2)
+       (map #(assoc % :color [255 0 0]))))
+
+(def pitch-wheel*
+  (pitch-wheel/draw!
+   {:id :my-pw
+    :host "pitch-wheel"
+    :scale-data cps-scale
+    :analyze-cs? true
+    :added-notes added-notes
+    :on-close (fn [] (println "closed"))}))
+#+end_src
+
+In ClojureScript, =:host= must identify an existing DOM element (or its id).
+The default host id is =\"pitch-wheel\"=. On the JVM it may be omitted.
+=draw!= returns the state atom.
+
+The =:added-notes= maps are merged with the scale. They usually provide
+=:bounded-ratio= and =:color=, and are sorted with the scale.
+
+* Updating the sketch
+
+Calling =draw!= again with the same =:id= updates the existing sketch. It
+resets the state atom and returns that same atom. Current highlights,
+=:text-type=, and =:label-size= are preserved unless those display options are
+supplied in the new config. Pass =:scale-data= or =:ratios= again to rebuild the
+wheel:
+
+#+begin_src clojure :results output silent
+(pitch-wheel/draw!
+ {:id :my-pw
+  :scale-data cps-scale
+  :analyze-cs? true
+  :added-notes (->> [9/8 19/16]
+                    (ratios->scale 2)
+                    (map #(assoc % :color [0 255 0])))})
+
+(:scale+added-notes @pitch-wheel*)
+#+end_src
+
+An alternative input is a vector of ratios:
+
+#+begin_src clojure :results output silent
+(pitch-wheel/draw!
+ {:id :my-pw-ratios
+  :ratios [1 9/8 5/4 3/2 2/1]
+  :period 2
+  :analyze-cs? false})
+#+end_src
+
+=:scale-data= takes precedence over =:ratios=. The period can be read from the
+metadata's =:period= key when =:period= is omitted, falling back to 2.
+
+* Labels
+
+Each radial line is labelled with that note's bounded ratio. Each gap between
+adjacent lines is labelled with its interval size in cents, rounded to two
+decimal places. The last gap wraps around by the period.
+
+Use =:text-type :cents= to label the note lines with cumulative cents instead
+of ratios. Both the note and interval labels use =:label-size=, which defaults
+to 16.
+
+The wheel geometry is derived from the current canvas size, so it stays
+centered and circular when the window is resized.
+
+* Played-note highlights
+
+Highlight state lives in =:played-notes= and is keyed by ratio. Add and remove
+records with the same message-level helpers used by the lattice:
+
+#+begin_src clojure :results output silent
+(pitch-wheel/add-played-ratio pitch-wheel*
+                             {:ratio 3/2
+                              :group-id :note-a
+                              :color [255 120 80]
+                              :stroke-weight 5})
+
+(pitch-wheel/remove-played-ratio pitch-wheel*
+                                {:ratio 3/2
+                                 :group-id :note-a})
+
+;; Removes every currently highlighted ratio.
+(pitch-wheel/remove-all-played-ratios pitch-wheel*)
+#+end_src
+
+If =:group-id= is omitted when adding, remove without a group id to remove the
+first stored entry with no group id. Multiple notes for the same ratio are
+stacked; the note with index 0 is drawn last and therefore appears on top.
+Highlights are drawn as colored node markers at the note lines. The draw
+defaults are =:color [170 0 80]= and =:stroke-weight 3.5=.
+
+Highlight-only updates do not rebuild the state. They only update
+=:played-notes=. Calling =draw!= again with the same =:id= preserves the current
+highlights, =:text-type=, and =:label-size= unless those display options are
+overridden. Calling =draw!= without an =:id= creates a new sketch.
+
+* Options for =draw!=
+
+- =:id= — registry key for creating or reusing a pitch-wheel sketch
+- =:scale-data= — a map with =:scale= and optional =:meta=
+- =:ratios= — a vector of ratios, converted with =ratios->scale=
+- =:period= — period override; defaults to =:meta :period= or 2
+- =:added-notes= — vector of note maps added to the base scale
+- =:analyze-cs?= — when true, compute and draw non-constant-structure arcs
+- =:text-type= — =:ratios= (default) or =:cents= for the note-line labels
+- =:label-size= — size for note-line and interval labels; default 16
+- =:on-close= — callback (not invoked by Quil in ClojureScript)
+- =:host= — ClojureScript canvas host element or id; default =\"pitch-wheel\"=
+
+The title is derived from the scale metadata: if =:scl/name= is present, the
+title is =\"<name> (<id>)\"=; otherwise it is =\"(<id>)\"=.
+
+* Returned state
+
+=draw!= returns an atom containing the state map. Calling it again with the
+same =:id= resets that atom and returns the same atom. The =:scale+added-notes=
+entry contains the merged scale used by the wheel. The state also keeps =:note-labels=,
+=:note-cents=, =:text-type=, =:label-size=, =:interval-labels=,
+=:interval-cents=, =:interval-angles=, =:played-notes=, =:analyze-cs?=,
+=:period=, =:arcs=, and =:total-arcs=.
+
+Reusing an =:id= in =draw!= updates the existing sketch rather than creating a
+new canvas.
+
+* Performance notes
+
+The exact-ratio work is concentrated in =draw!=, not in the draw loop:
+
+- =state/make-state= merges and sorts the scale, then precomputes the angle of
+  every note. The draw loop uses those angles instead of converting ratios to
+  cents on every frame.
+- Non-constant-structure analysis is only run when =:analyze-cs?= is true. The
+  analysis compares all note pairs and uses exact ratios, so it is quadratic in
+  the number of notes.
+- Constant-structure arcs and note angles are precomputed with the state. The
+  draw loop only renders the stored angles and arcs.
+- Ratio labels and cents interval labels are precomputed with the state
+  instead of being recomputed in the draw loop.
+- Highlight messages only update =:played-notes=. They do not rebuild the
+  scale, labels, or arcs.
+- Calling =draw!= again with the same =:id= rebuilds the whole state. It
+  preserves highlights, =:text-type=, and =:label-size=, but recomputes the
+  scale, labels, and arcs. Avoid it for changes that do not affect the scale,
+  added notes, or analysis.
+
+The MOS performance report, [[file:ratios2-performance.md][ratios2-performance.md]],
+has more detail on the relative cost of exact ratios in ClojureScript.
+
+* Public API
+
+| Name | Arguments | Purpose |
+|------+-----------+---------|
+| =add-played-ratio= | =[state ratio-data]= | Add a highlight record to the state. |
+| =draw!= | =[opts]= | Create or reuse a pitch-wheel sketch and return its state atom. |
+| =remove-all-played-ratios= | =[state]= | Clear all highlight records. |
+| =remove-played-ratio= | =[state ratio-data]= | Remove one highlight record. |
