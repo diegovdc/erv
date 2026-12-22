@@ -1,7 +1,7 @@
 (ns erv.mos.submos
   (:require [clojure.set :as set]
             [clojure.string :as str]
-            [erv.mos.mos :as mos]
+            [erv.mos.degrees :as mos]
             [erv.utils.core :refer [get-all-rotations rotate]]
             [erv.utils.scale :refer [scale-steps->degrees]]))
 
@@ -153,17 +153,21 @@
   (let [exclusions (into #{} (mapcat get-all-rotations mos-set))]
     (remove exclusions submos)))
 
-(defn make-all-submos
-  ([mos mos-generator] (make-all-submos mos mos-generator #{}))
-  ([mos mos-generator mos-to-exclude]
+(defn make-all
+  ([generator mos] (make-all generator mos #{}))
+  ([generator mos mos-to-exclude]
    ;; We have enough with only the first half of the range as the second half
    ;;   mirrors the first.
    (let [generators (range 1 (Math/ceil (/ (count mos) 2)))]
-     (mapcat #(make-submos-for-generator mos mos-generator %) generators))))
+     (mapcat #(make-submos-for-generator mos generator %) generators))))
+
+(defn ^:deprecated make-all-submos
+  ([generator mos] (make-all generator mos))
+  ([generator mos mos-to-exclude] (make-all generator mos mos-to-exclude)))
 
 (defn print-submos-list
   [mos-generator mos]
-  (let [submos-by-type (->> (make-all-submos mos mos-generator)
+  (let [submos-by-type (->> (make-all mos-generator mos)
                             (group-by :type))]
     (->> [:secondary :traverse]
          (mapv (fn [type]
@@ -200,16 +204,15 @@
          (map #(groups->submos (group pattern %))))))
 
 (comment
-  (make-all-submos (nth (mos/make 31 13) 3) 13))
+  (make-all 13 (nth (mos/make-mos 31 13) 3)))
 
 (comment
   ;;  WIP: exploring if all unique submos have a rotation that aligns to the
   ;;   zeroth index of the mos.
-  (make-all-submos [1 2 2 1 2 2 2] 5)
-  (->> (make-all-submos [1, 1, 4, 1, 4, 1, 1, 4, 1, 4, 1, 4] 11)
+  (make-all 5 [1 2 2 1 2 2 2])
+  (->> (make-all 11 [1, 1, 4, 1, 4, 1, 1, 4, 1, 4, 1, 4])
        (map (fn [mos-data]
               (->> mos-data :submos-by-mos
                    (map (fn [[pattern mosi]]
                           [pattern
                            (not (empty? (filter #(-> % :rotation :at-zero?) mosi)))])))))))
-

@@ -3,7 +3,7 @@
 
   A horogram is drawn from a vector of scale-data maps, each of which is shaped
   like the data returned by `erv.cps.core/make` or one element of
-  `erv.mos.v3.core/gen->mos-ratios`: `{:meta {...} :scale [...]}`. Each scale
+  `erv.mos.core/gen->scale-data-vec`: `{:meta {...} :scale [...]}`. Each scale
   becomes one ring of angular intervals."
   (:require [erv.utils.conversions :as convo]
             [erv.utils.core :refer [round2]]
@@ -453,7 +453,7 @@
   "Create or update a horogram sketch and return its state atom.
 
   `:scales` is a vector of scales (each a sequence of degree maps, for example
-  the `:scale` values from `gen->mos-ratios`). `:scale-data` is an alternative
+  the `:scale` values from `gen->scale-data-vec`). `:scale-data` is an alternative
   vector of scale-data maps. Each scale becomes a ring. With `:scale-data`, the
   metadata's `:period` (or `:edo/period`) supplies the default period.
 
@@ -774,14 +774,13 @@
           (save-image-one-shot @data-atom path))))))
 
 (comment
-  (require '[erv.mos.mos :as mos]
-           '[erv.mos.v3.core :refer [gen->mos-ratios]]
+  (require '[erv.mos.core :refer [gen->scale-data-vec]]
            '[erv.edo.core :as edo])
 
   (def config {:id :phi-horogram
                :period 2
                :scales (->> 2
-                            (gen->mos-ratios (rationalize 1.618))
+                            (gen->scale-data-vec (rationalize 1.618))
                             (map :scale)
                             (drop 1))
                ;; left click on a cell

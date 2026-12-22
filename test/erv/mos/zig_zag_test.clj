@@ -2,7 +2,7 @@
   (:require
    [clojure.test :refer [deftest is testing]]
    [erv.mos.zig-zag :as subject]
-   [erv.mos.v3.core :as mos.v3]
+   [erv.mos.core :refer [gen->scale-data-vec]]
    [erv.utils.core :refer [decompose-ratio]]))
 
 (defn- zig-zag-sizes
@@ -14,8 +14,8 @@
 
 (defn- valid-mos-sizes
   [generator period max-len]
-  (->> (mos.v3/gen->mos-ratios generator period
-                              {:sizes (range 1 (inc max-len))})
+  (->> (gen->scale-data-vec generator period
+                             {:sizes (range 1 (inc max-len))})
        (map (comp :size :meta))))
 
 (deftest mediant-test

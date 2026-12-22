@@ -1,4 +1,4 @@
-(ns erv.mos.v3.core
+(ns erv.mos.ratios
   #?(:cljs (:refer-clojure :exclude [+ -  * / -  numerator denominator integer?
                                      mod rem quot even? odd? rationalize]))
   (:require
@@ -34,15 +34,20 @@
        frequencies))
 #_(interval-frequencies 2 [1 9/8 81/64 729/512 3/2 27/16 243/128])
 
-(defn mos?
+(defn ratio-mos?
   [period ratios]
   (let [interval-freqs (interval-frequencies period ratios)
         interval-quantities (vals interval-freqs)]
     (and (= 2 (count (keys interval-freqs)))
          (apply coprime? interval-quantities))))
+
+(defn ^:deprecated mos?
+  [period ratios]
+  (ratio-mos? period ratios))
+
 (comment
-  (mos? (erv.utils.exact/->exact 2) (erv.utils.exact/parse-ratios "1 3/2 9/8 27/16 81/64 243/128"))
-  (mos? 2 [1 3/2 9/8 27/16 81/64 243/128]))
+  (ratio-mos? (erv.utils.exact/->exact 2) (erv.utils.exact/parse-ratios "1 3/2 9/8 27/16 81/64 243/128"))
+  (ratio-mos? 2 [1 3/2 9/8 27/16 81/64 243/128]))
 
 (defn ratios->mos-data
   [{:keys [period ratios gen]}] ()
@@ -68,7 +73,7 @@
             :mos/type :ratio}
      :scale (ratios->scale period ratios)}))
 
-(defn gen->mos-ratios
+(defn gen->scale-data-vec
   ([gen period & {:keys [max-len sizes]
                   :or {max-len 100}}]
    (let [gen* (cond (int? gen) (#?(:clj bigint :cljs e/native->integer) gen)
@@ -90,17 +95,21 @@
                                 (->> (conj (take (dec i) gen-seq) period)
                                      (map #(period-reduce period %))
                                      sort)))
-                         (filter #(mos? period %)))]
+                         (filter #(ratio-mos? period %)))]
 
-     (map (fn [ratios]
-            (ratios->mos-data {:period period
-                               :ratios ratios
-                               :gen gen}))
-          mos-ratios))))
+     (mapv (fn [ratios]
+             (ratios->mos-data {:period period
+                                :ratios ratios
+                                :gen gen}))
+           mos-ratios))))
+
+(defn ^:deprecated gen->mos-ratios
+  [& args]
+  (apply gen->scale-data-vec args))
 
 (comment
   ;; TODO: nice scale, save somewhere
-  (->> (gen->mos-ratios 7/4 3)
+  (->> (gen->scale-data-vec 7/4 3)
        (filter #(-> % :meta :size (= 53)))
        first
        :scale))

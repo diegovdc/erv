@@ -1,9 +1,9 @@
-(ns erv.mos.v3.core-test
+(ns erv.mos.ratios-test
   (:require
    [clojure.test :refer [deftest is]]
-   [erv.mos.v3.core :as subject]))
+   [erv.mos.ratios :as subject]))
 
-(deftest gen->mos-ratios-test
+(deftest gen->scale-data-vec-test
   (is (= [{:meta
            {:period 2,
             :scale :mos,
@@ -110,9 +110,15 @@
              {:bounded-ratio 3/2, :bounding-period 2, :ratio 3/2}
              {:bounded-ratio 27/16, :bounding-period 2, :ratio 27/16}
              {:bounded-ratio 243/128, :bounding-period 2, :ratio 243/128})}]
-         (subject/gen->mos-ratios 3/2 2 {:max-len 7}))))
+         (subject/gen->scale-data-vec 3/2 2 {:max-len 7}))))
 
-(deftest gen->mos-ratios-max-len-test
+(deftest gen->scale-data-vec-max-len-test
   (is (= [2 3 5 7 12 17 29 41 53 94 147 200]
          (mapv #(-> % :meta :size)
-               (subject/gen->mos-ratios 3/2 2 {:max-len 200})))))
+               (subject/gen->scale-data-vec 3/2 2 {:max-len 200})))))
+
+(deftest name-compatibility-test
+  (is (vector? (subject/gen->scale-data-vec 3/2 2 {:max-len 2})))
+  (is (= (subject/gen->scale-data-vec 3/2 2 {:max-len 2})
+         (subject/gen->mos-ratios 3/2 2 {:max-len 2})))
+  (is (subject/ratio-mos? 2 [1 3/2])))

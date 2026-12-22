@@ -3,7 +3,7 @@
    [clojure.math.combinatorics :as combo]
    [erv.meru.diagonals]
    [erv.meru.recurrent-series]
-   [erv.mos.v3.core :refer [gen->mos-ratios]]
+   [erv.mos.core :refer [gen->scale-data-vec]]
    [erv.utils.core :refer [round2]]))
 
 (def recurrent-series #'erv.meru.recurrent-series/recurrent-series)
@@ -15,7 +15,7 @@
   ([{:keys [period max-size]
      :or {period 2 max-size 100}}
     convergence-double]
-   (->> (gen->mos-ratios (rationalize (round2 3 convergence-double)) period {:max-len max-size})
+   (->> (gen->scale-data-vec (rationalize (round2 3 convergence-double)) period {:max-len max-size})
         (map :meta))))
 
 (defn convergence-mos-data-summary

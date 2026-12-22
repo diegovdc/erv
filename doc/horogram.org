@@ -8,13 +8,13 @@ notes in that scale. The public namespace is =erv.visualizers.horogram.v1.horogr
 * Phi MOS horogram
 
 #+begin_src clojure :results output silent
-(require '[erv.mos.v3.core :refer [gen->mos-ratios]]
+(require '[erv.mos.core :refer [gen->scale-data-vec]]
          '[erv.visualizers.horogram.v1.horogram :as horogram])
 
 (def phi-mos
-  ;; The 1.618 generator is rationalized by gen->mos-ratios. Drop the first
+  ;; The 1.618 generator is rationalized by gen->scale-data-vec. Drop the first
   ;; (two-note) MOS so the smallest ring has three notes.
-  (->> (gen->mos-ratios 1.618 2 :max-len 100)
+  (->> (gen->scale-data-vec 1.618 2 :max-len 100)
        (drop 1)
        vec))
 

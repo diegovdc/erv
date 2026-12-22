@@ -163,10 +163,10 @@
        #_(map :convergence)))
 
 (comment
-  (require '[erv.mos.v3.core :as mos.v3])
+  (require '[erv.mos.core :refer [gen->scale-data-vec]])
   (def moses (->> res-conv
                   (map (fn [{:keys [convergence-double]}]
-                         (->> (mos.v3/gen->mos-ratios (rationalize convergence-double) {:max-len 2})
+                         (->> (gen->scale-data-vec (rationalize convergence-double) {:max-len 2})
                               #_(#(nth % 7))
                               (map (comp (juxt :mos/pattern.name :mos/sL-ratio.float) :meta))
                               (filter (comp #(> 3 %) second)))))))
@@ -181,6 +181,6 @@
    :convergence-precision 4,
    :convergence-double 1.04572603298,
    :reached-convergence? true}
-  (->> (mos.v3/gen->mos-ratios (rationalize 1.04572603298) {:max-len 2})
+  (->> (gen->scale-data-vec (rationalize 1.04572603298) {:max-len 2})
        (#(nth % 15))
        #_(map (comp :mos/pattern.name :meta))))

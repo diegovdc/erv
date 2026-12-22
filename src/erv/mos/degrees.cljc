@@ -1,4 +1,4 @@
-(ns erv.mos.mos
+(ns erv.mos.degrees
   "From http://anaphoria.com/wilsonintroMOS.html
 
   A Moment of Symmetry is a scale that consists of:
@@ -34,10 +34,14 @@
 
 (get-mos-points 12 5)
 
-(defn mos?
+(defn degree-mos?
   [intervals]
   (and (<= (count (set intervals)) 2)
        (->> intervals frequencies vals (map exact.utils/->exact) (apply coprime?))))
+
+(defn ^:deprecated mos?
+  [intervals]
+  (degree-mos? intervals))
 
 (defn mos-points->mos
   [mos-points]
@@ -50,7 +54,7 @@
               (= #{1 2} (set intervals)) ;; NOTE Do we really not want any more MOS?
               (reduced {:moses (conj moses points) :waiting []})
 
-              (mos? intervals)
+              (degree-mos? intervals)
               {:moses (conj moses points) :waiting []}
               :else
               {:moses moses :waiting (conj waiting point)})))

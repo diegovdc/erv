@@ -54,7 +54,7 @@
        ((fn [degs] (map #(nth degs %) [5 0 3]))))
 
   (require '[erv.mos.submos :as submos])
-  (->> (submos/make-all-submos (rotate [1 1 2 1 1 2 1 2] 0) 4)
+  (->> (submos/make-all 4 (rotate [1 1 2 1 1 2 1 2] 0))
        (filter :true-submos?)
        (filter #(= 3 (count (:pattern %))))
        first

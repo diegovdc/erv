@@ -3,7 +3,7 @@
   (:require
    [erv.math.pascals-triangle :as pascals-triangle]
    [erv.meru.utils :refer [get-convergence-double-with-precision]]
-   [erv.mos.v3.core :refer [gen->mos-ratios]]
+   [erv.mos.core :refer [gen->scale-data-vec]]
    [erv.utils.core :refer [round2]]
    [taoensso.timbre :as timbre]))
 

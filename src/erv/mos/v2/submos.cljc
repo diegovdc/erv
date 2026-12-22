@@ -1,6 +1,6 @@
 (ns erv.mos.v2.submos
   (:require
-   [erv.mos.mos :as mos]
+   [erv.mos.degrees :as mos]
    [erv.mos.submos :as submos :refer  [make-submos-for-pattern]]))
 
 (defn take-until [target mos]

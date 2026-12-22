@@ -1,12 +1,12 @@
-(ns erv.mos.v3.core-test
+(ns erv.mos.ratios-test
   (:require
    [clojure.test :refer [deftest is testing]]
-   [erv.mos.v3.core :refer [gen->mos-ratios]]
+   [erv.mos.ratios :refer [gen->scale-data-vec]]
    [erv.utils.exact :as exact.utils]))
 
-(deftest gen->mos-ratios-test
+(deftest gen->scale-data-vec-test
   (testing "Basic test"
-    (let [result (-> (gen->mos-ratios (exact.utils/parse-ratio "3/2") 2 {:max-len 7})
+    (let [result (-> (gen->scale-data-vec (exact.utils/parse-ratio "3/2") 2 {:max-len 7})
                      (exact.utils/make-readable))]
       (is (= '{:meta
                {:mos/pattern.name "2s5L",
@@ -43,7 +43,7 @@
                 {:ratio "243/128", :bounded-ratio "243/128", :bounding-period "2"})}
              (last result)))))
   (testing "Integer generator"
-    (let [result (-> (gen->mos-ratios 3 2 {:max-len 7})
+    (let [result (-> (gen->scale-data-vec 3 2 {:max-len 7})
                      (exact.utils/make-readable))]
       (is (= '{:meta
                {:mos/pattern.name "2s5L",
@@ -80,7 +80,7 @@
                 {:ratio "243/128", :bounded-ratio "243/128", :bounding-period "2"})}
              (last result)))))
   (testing "Floating point generator"
-    (let [result (-> (gen->mos-ratios 1.618 2 {:max-len 7})
+    (let [result (-> (gen->scale-data-vec 1.618 2 {:max-len 7})
                      (exact.utils/make-readable))]
       (is (= '{:meta
                {:mos/pattern.name "4s3L",
@@ -134,8 +134,8 @@
                  :bounding-period "2"})}
              (last result))))))
 
-(deftest gen->mos-ratios-large-exact-test
-  (let [result (vec (gen->mos-ratios (exact.utils/parse-ratio "3/2") 2 {:max-len 100}))
+(deftest gen->scale-data-vec-large-exact-test
+  (let [result (vec (gen->scale-data-vec (exact.utils/parse-ratio "3/2") 2 {:max-len 100}))
         last-meta (:meta (last result))]
     (is (= [2 3 5 7 12 17 29 41 53 94]
            (mapv #(-> % :meta :size) result)))
@@ -143,10 +143,10 @@
            (exact.utils/exact->string (last (:intervals/ratios last-meta)))))
     (is (every? js/isFinite (:intervals/cents last-meta)))))
 
-(deftest gen->mos-ratios-huge-generator-test
+(deftest gen->scale-data-vec-huge-generator-test
   (let [digits (apply str (repeat 400 "0"))
         gen (exact.utils/parse-ratio (str "3" digits "1/2" digits))
-        result (vec (gen->mos-ratios gen 2 {:sizes [2]}))
+        result (vec (gen->scale-data-vec gen 2 {:sizes [2]}))
         meta* (:meta (first result))
         large-ratio (second (:intervals/ratios meta*))]
     (is (= 2 (:size meta*)))

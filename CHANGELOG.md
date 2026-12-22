@@ -1,24 +1,43 @@
-# Change Log
-All notable changes to this project will be documented in this file. This change log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-### Changed
-- Add a new arity to `make-widget-async` to provide a different widget shape.
 
-## [0.1.1] - 2020-05-25
+### Added
+
+- Pitch-wheel visualizer with ratio/cents labels, resize support, and played-note highlighting.
+- Shared played-note highlighting helpers for the lattice and pitch-wheel visualizers.
+- Horogram visualizer with cell and ring styling, highlighting, save/close APIs, and documentation.
+- `cps->name2` for limit-based prime-factor note naming, including the 53-limit and a `cps->name*` fallback for higher prime limits.
+- Public `erv.mos.core` facade exposing `make-mos`, `make-all`, and `gen->scale-data-vec`.
+
 ### Changed
-- Documentation on how to make the widgets.
+
+- Moved the horogram visualizer from `erv.horogram.v1.core` to `erv.visualizers.horogram.v1.horogram`.
+- Consolidated MOS namespaces:
+  - `erv.mos.mos` → `erv.mos.degrees`
+  - `erv.mos.v3.core` → `erv.mos.ratios`
+  - Changed `erv.mos.submos/make-all-submos` to `make-all`, with generator-first arguments.
+  - Changed `erv.mos.ratios/gen->mos-ratios` to `gen->scale-data-vec`; it now returns a vector.
+  - Renamed `mos?` to `degree-mos?` in `erv.mos.degrees` and `ratio-mos?` in `erv.mos.ratios`.
+- Removed the unused `erv.mos.core` presets.
+- Updated Clojure, ClojureScript, and shadow-cljs dependency versions.
+- Updated internal consumers and documentation for the new MOS and visualizer namespaces.
+
+### Deprecated
+
+- `erv.mos.submos/make-all-submos`, now an alias for `make-all`.
+- `erv.mos.ratios/gen->mos-ratios`, now an alias for `gen->scale-data-vec`.
+- `mos?` in `erv.mos.degrees`, now an alias for `degree-mos?`.
+- `mos?` in `erv.mos.ratios`, now an alias for `ratio-mos?`.
 
 ### Removed
-- `make-widget-sync` - we're all async, all the time.
 
-### Fixed
-- Fixed widget maker to keep working when daylight savings switches over.
+- The old `erv.mos.mos` and `erv.mos.v3.core` namespaces, replaced by `erv.mos.degrees` and `erv.mos.ratios`.
+- The old `erv.mos.core` Kalyan/Marwa presets.
 
-## 0.1.0 - 2020-05-25
-### Added
-- Files from the new template.
-- Widget maker public API - `make-widget-sync`.
-
-[Unreleased]: https://github.com/your-name/erv/compare/0.1.1...HEAD
-[0.1.1]: https://github.com/your-name/erv/compare/0.1.0...0.1.1
+[Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

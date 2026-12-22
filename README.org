@@ -30,15 +30,13 @@ For an introduction to MOS scales:
 - https://en.xen.wiki/w/MOS_scale
 
 #+begin_src clojure
-(require '[erv.mos.mos :as mos]
-         '[erv.mos.submos :as submos])
+(require '[erv.mos.core :as mos])
 
 (def period 31)
 (def generator 13)
-(def my-mos (mos/make period generator))
+(def my-mos (mos/make-mos period generator))
 ;; this will generate all secondary MOS and all possible traverse MOS
-(submos/make-all-submos (nth my-mos 3) generator) ;; NOTE: arity should change in the near future to take generator first 
-(submos/print-submos-list generator (nth my-mos 3))
+(mos/make-all generator (nth my-mos 3))
 #+end_src
 
 ** TODO Mt. Meru scales
@@ -48,12 +46,12 @@ For an introduction to MOS scales:
 Render scales as concentric rings of colored intervals.
 
 #+begin_src clojure :results output silent
-(require '[erv.mos.v3.core :refer [gen->mos-ratios]]
+(require '[erv.mos.core :refer [gen->scale-data-vec]]
          '[erv.visualizers.horogram.v1.horogram :as horogram])
 
 ;; Phi MOS scales, dropping the two-note scale.
 (def phi-mos
-  (->> (gen->mos-ratios 1.618 2 :max-len 100)
+  (->> (gen->scale-data-vec 1.618 2 :max-len 100)
        (drop 1)
        vec))
 

@@ -3,7 +3,7 @@
    [clojure.test :refer [deftest is]]
    [erv.mos.submos :as subject]))
 
-(deftest make-all-submos-test
+(deftest make-all-test
   (let [all-submos [{:pattern [1 6],
                      :period 7,
                      :generator 1,
@@ -882,4 +882,8 @@
                         :rotation {:mos [1 4 1 2 4], :degree 0, :at-zero? true}}]}}]]
     (is (= true true))
     #_(is (= all-submos
-             (subject/make-all-submos [1 2 2 1 2 2 2] 5)))))
+             (subject/make-all 5 [1 2 2 1 2 2 2])))))
+
+(deftest make-all-submos-alias-test
+  (is (= (map :pattern (subject/make-all 5 [1 2 2 1 2 2 2]))
+         (map :pattern (subject/make-all-submos 5 [1 2 2 1 2 2 2])))))
