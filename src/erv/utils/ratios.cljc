@@ -32,9 +32,9 @@
                {target
                 (reduce
                  (fn [acc ratio]
-                   (let [diff (- (conv/ratio->cents target)
-                                 (conv/ratio->cents ratio))]
-                     (if (> (abs diff) tolerance-cents)
+                   (let [diff (core/- (conv/ratio->cents target)
+                                      (conv/ratio->cents ratio))]
+                     (if (core/> (abs diff) tolerance-cents)
                        acc
                        (conj acc {:ratio ratio
                                   :diff (round2 3 diff)}))))
@@ -54,8 +54,8 @@
           (:best (reduce
                   (fn [{:keys [i best] :as acc} ratio]
                     (let [diff (Math/abs
-                                (- (conv/ratio->cents target)
-                                   (conv/ratio->cents ratio)))
+                                (core/- (conv/ratio->cents target)
+                                        (conv/ratio->cents ratio)))
                           current {:best {:degree (inc i)
                                           :ratio ratio
                                           :target-ratio target
@@ -63,15 +63,19 @@
                                    :i (inc i)}]
                       (cond
                         (nil? best) current
-                        (< diff (:diff best)) current
+                        (core/< diff (:diff best)) current
                         :else
                         (assoc acc :i (inc i)))))
                   {:i -1 :best nil}
                   ratios))})
        target-ratios))
 
-(defn ratios-sequence [denominator ending-numerator]
-  (map #(/ % denominator) (range denominator ending-numerator)))
+(defn ratios-sequence
+  "Return ratios between `denominator/denominator` and
+  `(dec ending-numerator)/denominator`, as exact ratios."
+  [denominator ending-numerator]
+  (map #(/ (exact.utils/->exact %) (exact.utils/->exact denominator))
+       (range denominator ending-numerator)))
 
 (defn float->ratio [num]
   (let [total-decimals (-> (str num)

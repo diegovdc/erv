@@ -5,11 +5,14 @@
    [erv.edo.core :as edo]
    [erv.meru.recurrent-series :as recurrent]
    [erv.mos.core :as mos]
+   [erv.mos.ratios :as mos-ratios]
+   [erv.neji.core :as neji]
    [erv.scale.scl :as scl]
    [erv.types :as types]
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :as ratios]
    [erv.utils.scale :as scale]
+   #?(:clj [archive.scala :as scala])
    [malli.core :as m]))
 
 (defn- valid?
@@ -35,8 +38,13 @@
     (valid? types/CPSData data)
     (valid? types/ScaleData data)))
 
+(deftest note-types-test
+  (valid? types/Note (first (ratios/ratios->scale 2 [(r 1 1) (r 3 2)]))))
+
 (deftest scale-data-types-test
-  (let [parent-scale (ratios/ratios->scale 2 [(r 1 1) (r 5 4) (r 3 2) (r 15 8)])]
+  (let [parent-scale (ratios/ratios->scale 2 [(r 1 1) (r 5 4) (r 3 2) (r 15 8)])
+        mos-data (first (mos/gen->scale-data-vec 3 2 {:max-len 2}))
+        mos-internal-data (first (mos-ratios/gen->scale-data-vec 3 2 {:max-len 2}))]
     (testing "ratio scale data"
       (valid? types/ScaleData (ratios/ratios->scale-data 2 [(r 1 1) (r 3 2) (r 5 4)])))
     (testing "EDO scale data"
@@ -50,8 +58,26 @@
                                 :offset 0
                                 :size 40
                                 :period 4})))
+    (testing "cross-set scale data"
+      (valid? types/ScaleData (scale/cross-set 2 [1 3] [1 5])))
+    (testing "diamond scale data"
+      (valid? types/ScaleData (scale/diamond 2 [1 3 5 7])))
     (testing "MOS scale data"
-      (valid? types/ScaleData (first (mos/gen->scale-data-vec 3 2 {:max-len 2}))))))
+      (valid? types/ScaleData mos-data))
+    (testing "MOS implementation scale data"
+      (valid? types/ScaleData mos-internal-data))
+    (testing "ratios->mos-data"
+      (valid? types/ScaleData
+              (mos-ratios/ratios->mos-data
+               {:period (r 2 1)
+                :ratios [(r 1 1) (r 3 2)]
+                :gen (r 3 2)})))
+    (testing "NEJI proxi-scale"
+      (valid? types/ScaleData
+              (neji/proxi-scale (edo/edo-ratios 5)
+                                (ratios/ratios-sequence 5 10))))
+    (testing "NEJI make"
+      (valid? types/ScaleData (neji/make 5 5)))))
 
 (deftest scl-types-test
   (let [minimal-input {:scale [{:bounded-ratio (r 1 1) :bounding-period (r 2 1)}
@@ -70,3 +96,27 @@
              (recurrent/recurrent-series
               {:seed [1 1 1]
                :formula :meta-slendro}))))
+
+#?(:clj
+   (def ^:private sample-scl
+     "! sample.scl
+!
+Sample scale
+ 2
+!
+ 3/2
+ 2/1"))
+
+#?(:clj
+   (deftest archive-scale-data-types-test
+     (testing "get-scale note shape"
+       (let [scale (scala/get-scale sample-scl)]
+         (is (seq scale))
+         (valid? types/Note (first scale))))
+     (testing "parse-file scale data"
+       (valid? types/ScaleData (scala/parse-file sample-scl)))
+     (testing "parse-files scale data"
+       (with-redefs [scala/get-scl-files (constantly [sample-scl])]
+         (let [scales (scala/parse-files)]
+           (is (= 1 (count scales)))
+           (valid? types/ScaleData (first scales)))))))

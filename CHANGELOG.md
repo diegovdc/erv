@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Horogram visualizer with cell and ring styling, highlighting, save/close APIs, and documentation.
 - `cps->name2` for limit-based prime-factor note naming, including the 53-limit and a `cps->name*` fallback for higher prime limits.
 - Public `erv.mos.core` facade exposing `make-mos`, `make-all`, and `gen->scale-data-vec`.
-- Completed cross-platform `erv.types` schemas and validation tests for scale, CPS, SCL, and Meru data.
+- Completed cross-platform `erv.types` schemas and validation coverage for all scale-data producers, including NEJI, archive, MOS, EDO, CPS, SCL, and Meru data.
 - Human-readable data-type reference in `doc/types.org`.
 
 ### Changed
@@ -42,5 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The old `erv.mos.mos` and `erv.mos.v3.core` namespaces, replaced by `erv.mos.degrees` and `erv.mos.ratios`.
 - The old `erv.mos.core` Kalyan/Marwa presets.
+
+### Fixed
+
+- Fixed ClojureScript NEJI scale generation by making `ratios-sequence` and the ratio-proximity helpers handle native numeric values alongside exact ratios.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD
