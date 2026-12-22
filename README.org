@@ -41,6 +41,10 @@ For an introduction to MOS scales:
 (mos/make-all generator (nth my-mos 3))
 #+end_src
 
+The public namespace =erv.mos.core= exposes =make-mos=, =make-all=, and
+=gen->scale-data-vec=. See [[file:doc/mos.org][MOS API]] for their arguments,
+return shapes, and examples.
+
 ** TODO Mt. Meru scales
 ** TODO Constant Structures
 ** Visualizers
@@ -164,9 +168,16 @@ Draw a 2D ratio lattice and highlight nodes as notes play.
 (lattice/update-ratios!
  centaura-lattice
  (mapv :bounded-ratio (ratios->scale [1 9/8 5/4 3/2 2/1])))
+
+;; Close the sketch and remove it from the registry.
+(lattice/close-lattice! :demo)
 #+end_src
 
 The lattice refits to the live canvas size when the window is resized.
+
+In ClojureScript single-page apps, call =close-lattice!= from the component's
+unmount lifecycle. This removes the old sketch so remounting creates a fresh
+canvas instead of reusing a detached applet.
 
 In ClojureScript, the default host id is =\"lattice-canvas\"=, so the page
 needs an element with that id (or pass =:host=).
@@ -343,6 +354,11 @@ arcs.
 (pitch-wheel/remove-all-played-ratios pitch-wheel*)
 #+end_src
 
+#+begin_src clojure :results output silent
+;; Close the sketch and remove it from the registry.
+(pitch-wheel/close-pitch-wheel! :my-pw)
+#+end_src
+
 With =:analyze-cs? true=, the red arcs mark non-constant-structure (non-CS)
 intervals: intervals whose occurrences do not always span the same number of
 scale steps.
@@ -356,6 +372,9 @@ resized.
 
 In ClojureScript, the default host id is ="pitch-wheel"=, so the page needs an
 element with that id (or pass =:host=).
+
+In ClojureScript single-page apps, call =close-pitch-wheel!= from the
+component's unmount lifecycle so remounting creates a fresh canvas.
 
 See [[file:doc/pitch-wheel.org][Pitch wheel documentation]] for ratios input,
 state details, and performance notes.

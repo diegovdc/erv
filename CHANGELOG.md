@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Public `erv.mos.core` facade exposing `make-mos`, `make-all`, and `gen->scale-data-vec`.
 - Completed cross-platform `erv.types` schemas and validation coverage for all scale-data producers, including NEJI, archive, MOS, EDO, CPS, SCL, and Meru data.
 - Human-readable data-type reference in `doc/types.org`.
+- Public `close-lattice!` and `close-pitch-wheel!` APIs for closing visualizer sketches and cleaning up registry entries.
+- MOS public API reference in `doc/mos.org`.
 
 ### Changed
 

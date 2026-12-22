@@ -105,6 +105,21 @@
            (swap! (var-get #'pitch-wheel/pitch-wheels) dissoc id))))))
 
 #?(:clj
+   (deftest close-pitch-wheel-test
+     (let [id ::close-pitch-wheel-test
+           close-count (atom 0)
+           close! #(swap! close-count inc)]
+       (try
+         (swap! (var-get #'pitch-wheel/pitch-wheels) assoc id {:close! close!})
+         (is (nil? (pitch-wheel/close-pitch-wheel! id)))
+         (is (= 1 @close-count))
+         (is (nil? (get @(var-get #'pitch-wheel/pitch-wheels) id)))
+         (pitch-wheel/close-pitch-wheel! id)
+         (is (= 1 @close-count))
+         (finally
+           (swap! (var-get #'pitch-wheel/pitch-wheels) dissoc id))))))
+
+#?(:clj
    (deftest wheel-geometry-test
      (let [wide (#'pitch-wheel/wheel-geometry 1000 600)
            square (#'pitch-wheel/wheel-geometry 800 800)]

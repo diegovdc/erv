@@ -163,6 +163,11 @@
                 (str scl-name " (" id ")")
                 (str "(" id ")"))
         existing-lattice (get @lattices id)
+        closed? (atom false)
+        close! (fn []
+                 (when (compare-and-set! closed? false true)
+                   (when id (swap! lattices dissoc id))
+                   (on-close)))
         lattice-data* (-> (ratios->lattice-data coords
                                                 ratios
                                                 {:custom-edges custom-edges
@@ -194,9 +199,7 @@
                            #?(:clj (q/text-font (q/create-font "Monospace" 5) 5)))
                   :draw (fn []
                           (draw* text-type* lattice-data))
-                  :on-close (fn []
-                              (when id (swap! lattices dissoc id))
-                              (on-close))))]
+                  :on-close close!))]
     (when-not applet
       (throw (ex-info "Could not create lattice sketch. In ClojureScript, :host is required."
                       {:id id :host host})))
@@ -204,8 +207,31 @@
       (set-window-title! applet title))
     (when id
       (swap! lattices assoc id {:data-atom lattice-data
-                                :applet applet}))
+                                :applet applet
+                                :close! (or (:close! existing-lattice) close!)}))
     lattice-data))
+
+(defn close-lattice!
+  "Close an open lattice and remove it from the registry.
+
+  Accepts the id used with `draw-lattice`. Calls the sketch's `:on-close`
+  callback once when available, and is safe to call when the sketch is already
+  closed."
+  [id]
+  (let [entry (get @lattices id)]
+    (when entry
+      (let [applet (:applet entry)]
+        (swap! lattices dissoc id)
+        (try
+          (when-let [close! (:close! entry)]
+            (close!))
+          (finally
+            (when applet
+              (try
+                (q/with-sketch applet
+                  (q/exit))
+                (catch #?(:clj Exception :cljs :default) _ nil)))))))
+    nil))
 
 (defn add-played-ratio
   "Add a highlight record to a lattice state atom."

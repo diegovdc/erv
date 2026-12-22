@@ -83,6 +83,21 @@
            (swap! (var-get #'lattice/lattices) dissoc id))))))
 
 #?(:clj
+   (deftest close-lattice-test
+     (let [id ::close-lattice-test
+           close-count (atom 0)
+           close! #(swap! close-count inc)]
+       (try
+         (swap! (var-get #'lattice/lattices) assoc id {:close! close!})
+         (is (nil? (lattice/close-lattice! id)))
+         (is (= 1 @close-count))
+         (is (nil? (get @(var-get #'lattice/lattices) id)))
+         (lattice/close-lattice! id)
+         (is (= 1 @close-count))
+         (finally
+           (swap! (var-get #'lattice/lattices) dissoc id))))))
+
+#?(:clj
    (deftest update-ratios!-preserves-coords-test
      (let [coords (assoc lattice-core/base-coords
                          5 {:x 13 :y -11})

@@ -130,7 +130,9 @@ overridden. Calling =draw!= without an =:id= creates a new sketch.
 - =:analyze-cs?= — when true, compute and draw non-constant-structure arcs
 - =:text-type= — =:ratios= (default) or =:cents= for the note-line labels
 - =:label-size= — size for note-line and interval labels; default 16
-- =:on-close= — callback (not invoked by Quil in ClojureScript)
+- =:on-close= — callback invoked when the sketch closes or
+  =close-pitch-wheel!= is called; Quil does not reliably invoke it in
+  ClojureScript
 - =:host= — ClojureScript canvas host element or id; default =\"pitch-wheel\"=
 
 The title is derived from the scale metadata: if =:scl/name= is present, the
@@ -147,6 +149,22 @@ entry contains the merged scale used by the wheel. The state also keeps =:note-l
 
 Reusing an =:id= in =draw!= updates the existing sketch rather than creating a
 new canvas.
+
+* Closing the pitch wheel
+
+Call =close-pitch-wheel!= when the sketch should be removed, especially from a
+ClojureScript component's unmount lifecycle. It removes the id from the
+registry, calls =:on-close= once, and stops the Quil sketch. Calling it again
+for the same id, or for an id that was never registered, is safe.
+
+#+begin_src clojure :results output silent
+(pitch-wheel/close-pitch-wheel! :my-pw)
+#+end_src
+
+After closing, a later =draw!= with the same id creates a fresh sketch. This is
+the recommended way to handle ClojureScript single-page-app route changes,
+where an old applet can otherwise remain registered with a canvas that is no
+longer attached.
 
 * Performance notes
 
@@ -177,6 +195,7 @@ has more detail on the relative cost of exact ratios in ClojureScript.
 | Name | Arguments | Purpose |
 |------+-----------+---------|
 | =add-played-ratio= | =[state ratio-data]= | Add a highlight record to the state. |
+| =close-pitch-wheel!= | =[id]= | Close a sketch and remove it from the registry. |
 | =draw!= | =[opts]= | Create or reuse a pitch-wheel sketch and return its state atom. |
 | =remove-all-played-ratios= | =[state]= | Clear all highlight records. |
 | =remove-played-ratio= | =[state ratio-data]= | Remove one highlight record. |

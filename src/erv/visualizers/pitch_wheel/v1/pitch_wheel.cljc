@@ -142,7 +142,8 @@
     :analyze-cs? when true, compute and draw non-constant-structure arcs
     :text-type   :ratios (default) or :cents for the note-line labels
     :label-size  size for note-line and interval labels (default 16)
-    :on-close    callback invoked after the sketch closes
+    :on-close    callback invoked after the sketch closes or
+                 `close-pitch-wheel!` is called
     :host        ClojureScript canvas host element or id
 
   Reusing an `:id` updates the existing sketch. Current highlights,
@@ -164,6 +165,11 @@
         title (if scl-name
                 (str scl-name " (" id ")")
                 (str "(" id ")"))
+        closed? (atom false)
+        close! (fn []
+                 (when (compare-and-set! closed? false true)
+                   (when id (swap! pitch-wheels dissoc id))
+                   (on-close)))
         data* (cond-> (state/make-state config)
                 previous (assoc :played-notes (:played-notes previous)))
         state (if existing-pitchwheel
@@ -180,9 +186,7 @@
                   :draw (draw state)
                   :size [width height]
                   :features [:resizable]
-                  :on-close (fn []
-                              (when id (swap! pitch-wheels dissoc id))
-                              (on-close))))]
+                  :on-close close!))]
     (when-not applet
       (throw (ex-info "Could not create pitch-wheel sketch. In ClojureScript, :host is required."
                       {:id id :host host})))
@@ -190,8 +194,30 @@
       (set-window-title! applet title))
     (when id
       (swap! pitch-wheels assoc id {:data-atom state
-                                    :applet applet}))
+                                    :applet applet
+                                    :close! (or (:close! existing-pitchwheel) close!)}))
     state))
+
+(defn close-pitch-wheel!
+  "Close an open pitch-wheel sketch and remove it from the registry.
+
+  Accepts the id used with `draw!`. Calls the sketch's `:on-close` callback
+  once when available, and is safe to call when the sketch is already closed."
+  [id]
+  (let [entry (get @pitch-wheels id)]
+    (when entry
+      (let [applet (:applet entry)]
+        (swap! pitch-wheels dissoc id)
+        (try
+          (when-let [close! (:close! entry)]
+            (close!))
+          (finally
+            (when applet
+              (try
+                (q/with-sketch applet
+                  (q/exit))
+                (catch #?(:clj Exception :cljs :default) _ nil)))))))
+    nil))
 
 (defn add-played-ratio
   "Add a highlight record to a pitch-wheel state atom."

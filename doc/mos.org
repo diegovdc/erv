@@ -1,0 +1,72 @@
+#+TITLE: MOS API
+#+OPTIONS: toc:nil
+
+The public MOS API lives in =erv.mos.core=. The implementation namespaces
+=erv.mos.degrees=, =erv.mos.ratios=, and =erv.mos.submos= remain available for
+internal use, but =erv.mos.core= is the recommended entry point.
+
+* =make-mos=
+
+=make-mos= generates the MOS interval sequences for a period and generator.
+The period and generator are numbers, and the result is a vector of interval
+sequences:
+
+#+begin_src clojure
+(require '[erv.mos.core :as mos])
+
+(mos/make-mos 12 7)
+;; => [[12]
+;;     [7 5]
+;;     [2 5 5]
+;;     [2 2 3 2 3]
+;;     [2 2 2 1 2 2 1]
+;;     [1 1 1 1 1 1 1 1 1 1 1 1]]
+#+end_src
+
+* =make-all=
+
+=make-all= generates the secondary and traverse sub-MOS entries for a MOS
+pattern and generator. It takes the generator first; an optional third argument
+excludes a MOS pattern from the search.
+
+#+begin_src clojure
+(require '[erv.mos.core :as mos])
+
+(def my-mos (mos/make-mos 12 7))
+
+(->> (mos/make-all 7 (nth my-mos 3))
+     (map :pattern))
+#+end_src
+
+Each entry contains metadata such as =:pattern=, =:period=, =:generator=,
+=:type=, =:true-submos?=, =:submos=, and =:submos-by-mos=.
+
+* =gen->scale-data-vec=
+
+=gen->scale-data-vec= generates all MOS scales for a generator and period and
+returns a vector of scale-data maps. The generator comes first, followed by the
+period. Options include =:max-len= and =:sizes=.
+
+#+begin_src clojure
+(require '[erv.mos.core :as mos])
+
+(def phi-mos
+  (->> (mos/gen->scale-data-vec 1.618 2 :max-len 20)
+       (drop 1)
+       vec))
+
+(mapv #(get-in % [:meta :mos/pattern]) phi-mos)
+#+end_src
+
+Each returned map has a =:meta= map and a =:scale= vector of notes. The
+metadata includes MOS fields such as =:mos/pattern=, =:mos/s=, =:mos/L=, and
+=:mos/generator=. See [[file:types.org][Data types]] for the schema reference.
+
+* Deprecated aliases
+
+The old names remain available as deprecated aliases:
+
+- =erv.mos.submos/make-all-submos= → =make-all=
+- =erv.mos.ratios/gen->mos-ratios= → =gen->scale-data-vec=
+- =erv.mos.degrees/mos?= → =degree-mos?=
+- =erv.mos.ratios/mos?= → =ratio-mos?=
