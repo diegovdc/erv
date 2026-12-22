@@ -1,94 +1,162 @@
 (ns erv.types
-  (:require [malli.core :as m]
-            [malli.util :as mu]))
+  "Malli schemas for the data structures shared across erv.
+
+  These schemas are intended to document and validate data passed between
+  namespaces, including scale data used for SCL file generation."
+  (:require
+   [com.gfredericks.exact :as e]
+   [malli.core :as m]
+   [malli.util :as mu]))
+
+#?(:cljs
+   (defn- js-bigint?
+     [x]
+     (js* "typeof ~{} === 'bigint'" x)))
 
 (def Intish
-  #_{:clj-kondo/ignore [:unresolved-symbol]}
-  [:or :int [:fn #(instance? clojure.lang.BigInt %)]])
+  "Integer values accepted on both runtimes.
+
+  On the JVM this includes all Clojure integer types, including BigInt and
+  BigInteger. In ClojureScript it includes native integers, exact integers,
+  and JavaScript BigInt values."
+  #?(:clj [:or :int [:fn integer?]]
+     :cljs [:or :int [:fn e/integer?] [:fn js-bigint?]]))
+
+(def Ratio
+  "An exact integer or ratio, but not a floating-point number."
+  #?(:clj [:or Intish ratio?]
+     :cljs [:or Intish [:fn e/ratio?]]))
+
+(def NumberLike
+  "An exact ratio/integer or a native floating-point number."
+  [:or Ratio :double])
 
 (def MeruBaseData
+  "Common fields returned by the Meru convergence helpers."
   [:map
-   [:convergence-double double?]
-   [:convergence-index int?]
+   [:convergence-double [:maybe :double]]
+   [:convergence-index :int]
    [:reached-convergence? :boolean]
    [:series [:vector Intish]]
-   [:convergence-precision [:or :int :nil]]
-   [:convergence-double-with-precision :double]])
+   [:convergence-precision [:maybe :int]]
+   [:convergence-double-with-precision [:maybe :double]]])
 
 (def MeruRecurrentSeriesData
-  (mu/merge #'MeruBaseData
+  "Return shape of `erv.meru.recurrent-series/recurrent-series`."
+  (mu/merge MeruBaseData
             [:map
-             [:seed [:vector :int]]]))
+             [:seed [:sequential Intish]]
+             [:preset-formula {:optional true} [:maybe :keyword]]
+             [:convergence Ratio]]))
 
 (def MeruDiagonalsData
-  (mu/merge #'MeruBaseData
+  "Return shape of `erv.meru.diagonals/diagonals`."
+  (mu/merge MeruBaseData
             [:map
              [:series-data [:vector
                             [:map
-                             [:value #'Intish]
+                             [:value Intish]
                              [:coords [:vector
                                        [:map
                                         [:x :int]
-                                        [:y #'Intish]]]]
+                                        [:y Intish]]]]
                              [:ratio-vs-previous {:optional true} [:maybe :double]]]]]
-             [:triangle-seed [:map [:left :int] [:right :int]]]
-             [:convergence-precision [:or :int :nil]]
-             [:convergence-double-with-precision :double]]))
+             [:triangle-seed {:optional true}
+              [:maybe [:map [:left :int] [:right :int]]]]]))
 
-(comment
-  (m/explain MeruDiagonalsData
-             (erv.meru.diagonals/diagonals
-              {:size 120
-               :slope {:x 1 :y 2}
-               :pascal-coord->number erv.math.pascals-triangle/default-coord-map}))
-  (:errors (m/explain MeruRecurrentSeriesData
-                      (erv.meru.recurrent-series/recurrent-series {:seed [1 1 1]
-                                                                   :formula :meta-slendro}))))
-
-(def Ratio
-  #?(:clj [:or :int ratio?]))
-
-(comment
-  (m/explain Ratio 3/2)
-  (println (keys (m/default-schemas))))
+(def ^:private scl-meta-fields
+  [[:scl/name {:optional true} :string]
+   [:scl/description {:optional true} :string]
+   [:scl/footer {:optional true} :string]])
 
 (defn make-scale-meta
+  "Create a scale metadata schema with required `:period` and `:size` fields.
+
+  `fields` are additional type-specific metadata entries."
   [fields]
   (into [:map
-         [:period number?]
+         [:period NumberLike]
          [:size :int]]
-        fields))
+        (concat fields scl-meta-fields)))
 
-(def CPSMeta (make-scale-meta
-              [[:scale [:enum :cps]]
-               [:cps/size :int]
-               [:cps/factors [:vector :int]]
-               [:cps/normalized-by :int]
-               [:cps/type :string]]))
+(def ScaleMeta
+  "Common scale metadata fields.
+
+  Fields are optional because different scale producers include different
+  subsets of metadata. Type-specific metadata is validated by the corresponding
+  specialized schema, such as `CPSMeta`."
+  (into [:map
+         [:scale {:optional true} :keyword]
+         [:period {:optional true} NumberLike]
+         [:size {:optional true} :int]]
+        scl-meta-fields))
+
+(def CPSMeta
+  "Metadata returned by `erv.cps.core/make`."
+  (make-scale-meta
+   [[:scale [:enum :cps]]
+    [:cps/size :int]
+    [:cps/factors [:sequential Intish]]
+    [:cps/normalized-by NumberLike]
+    [:cps/type :string]]))
 
 (def Note
+  "A note in a scale.
+
+  `:bounded-ratio` and `:bounding-period` are the fields required by the scale
+  and SCL helpers. `:ratio` and `:degree` are emitted by many producers but not
+  all of them."
+  [:map
+   [:bounded-ratio NumberLike]
+   [:bounding-period NumberLike]
+   [:ratio {:optional true} Ratio]
+   [:degree {:optional true} :int]])
+
+(def CPSNote
+  "A note produced by `erv.cps.core/make`."
   [:map
    [:ratio Ratio]
    [:bounded-ratio Ratio]
-   [:bounding-period number?]
-   [:degree :int]])
+   [:bounding-period NumberLike]
+   [:degree :int]
+   [:set [:set Intish]]
+   [:archi-set [:set :keyword]]])
 
 (def ScaleData
+  "A scale-data map with metadata and a sequence of notes."
   [:map
-   [:meta (make-scale-meta [])]
+   [:meta ScaleMeta]
    [:scale [:sequential Note]]])
 
-;; You can validate your data like this:
+(def CPSData
+  "The return shape of `erv.cps.core/make`."
+  [:map
+   [:meta CPSMeta]
+   [:scale [:sequential CPSNote]]])
+
+(def SclNote
+  "The minimum note shape accepted by the SCL helpers."
+  [:map
+   [:bounded-ratio NumberLike]
+   [:bounding-period NumberLike]])
+
+(def SclInput
+  "The input accepted by `erv.scale.scl/make-scl-file`.
+
+  `:meta` is optional; scale metadata is only needed for descriptions and file
+  naming."
+  [:map
+   [:meta {:optional true} ScaleMeta]
+   [:scale [:sequential SclNote]]])
+
+(def SclFile
+  "The return shape of `erv.scale.scl/make-scl-file`."
+  [:map
+   [:filename :string]
+   [:content :string]])
 
 (comment
-  (require '[erv.cps.core :as cps])
-  (def scale-data (cps/make 2 [1 3 5 7]))
-  (-> scale-data :scale)
-  (m/explain ScaleData (-> scale-data
-                           (update :scale #(into [] %))))
-  (m/explain Note {:set #{7 5},
-                   :archi-set #{:c :d},
-                   :ratio 35,
-                   :bounded-ratio 35/32,
-                   :bounding-period 2,
-                   :degree 0}))
+  (require '[erv.cps.core :as cps]
+           '[erv.scale.scl :as scl])
+  (m/validate CPSData (cps/make 2 [1 3 5 7]))
+  (m/validate SclFile (scl/make-scl-file {:scale [{:bounded-ratio 1}]})))

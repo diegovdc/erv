@@ -37,16 +37,26 @@
                   :pascal-coord->number pascals-triangle/default-coord-map})
                 ((juxt :convergence-double :convergence-double-with-precision))))))
   (testing "May have a `:triangle-seed` key, specially if `:pascal-coord->number` is `pascals-triangle/default-coord-map` or was created with `pascals-triangle/make-coord-map`."
-    (is (= {:left 1, :right 1}
-           (->> (subject/diagonals
-                 {:size 12
-                  :slope {:x 1 :y 2}
-                  :convergence-precision 3
-                  :pascal-coord->number pascals-triangle/default-coord-map})
-                :triangle-seed)
+      (is (= {:left 1, :right 1}
+             (->> (subject/diagonals
+                   {:size 12
+                    :slope {:x 1 :y 2}
+                    :convergence-precision 3
+                    :pascal-coord->number pascals-triangle/default-coord-map})
+                  :triangle-seed)
            (->> (subject/diagonals
                  {:size 12
                   :slope {:x 1 :y 2}
                   :convergence-precision 3
                   :pascal-coord->number (pascals-triangle/make-coord-map 1 1 30)})
-                :triangle-seed)))))
+                 :triangle-seed)))))
+
+(deftest diagonals-type-optional-triangle-seed-test
+  (let [data (subject/diagonals
+              {:size 12
+               :slope {:x 1 :y 2}
+               :pascal-coord->number
+               (fn [coord] (pascals-triangle/default-coord-map coord))})]
+    (is (nil? (:triangle-seed data)))
+    (is (m/validate MeruDiagonalsData data)
+        (m/explain MeruDiagonalsData data))))

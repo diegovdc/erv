@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Horogram visualizer with cell and ring styling, highlighting, save/close APIs, and documentation.
 - `cps->name2` for limit-based prime-factor note naming, including the 53-limit and a `cps->name*` fallback for higher prime limits.
 - Public `erv.mos.core` facade exposing `make-mos`, `make-all`, and `gen->scale-data-vec`.
+- Completed cross-platform `erv.types` schemas and validation tests for scale, CPS, SCL, and Meru data.
+- Human-readable data-type reference in `doc/types.org`.
 
 ### Changed
 

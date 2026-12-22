@@ -4,6 +4,8 @@
 
 A library for generating microtonal scales inspired by work and theories of Erv Wilson.
 
+For the data structures returned by the library, see [[file:doc/types.org][Data types]].
+
 * Usage
 This library has several different namespaces each corresponding to a different type of scale.
 

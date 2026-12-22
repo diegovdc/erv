@@ -144,7 +144,30 @@ should update tieminos and erv-web too
 * TODO Remove =true-submos?= predicate
 should update tieminos and erv-web too
 * TODO [#A] Refactor =meru.recurrent-series/recurrent-series= to use =gen-recurrent-series= and also it's arity
+* TODO [#B] Fix =meru.recurrent-series/recurrent-series= in ClojureScript
+** Description
+In CLJS, =js/BigInt= division truncates to an integer and =(double bigint)=
+returns the BigInt unchanged. =seq-ratios= passes that value to =round2=,
+which mixes BigInt and Number arithmetic and throws:
+
+#+begin_example
+Cannot mix BigInt and other types, use explicit conversions
+#+end_example
+
+=seq-ratios*= also returns truncated BigInts, so =:convergence= would not match
+the JVM rational value even if the crash were avoided.
+** Fix
+Compute ratios from BigInt operands using exact conversion (for example through
+=erv.utils.exact=) and convert the result to a double only for
+=:convergence-double= and convergence detection. Keep =:series= as =js/BigInt=.
+Avoid a naive =(js/Number b) / (js/Number a)= conversion because it can lose
+precision or overflow for large terms.
+** Impact
+CLJS callers of =recurrent-series= currently fail, and the Meru recurrent type
+test is JVM-only. The main CLJS pipeline uses =gen-recurrent-series=; the main
+=recurrent-series= consumer, =erv.meru.core=, is JVM-only. Fixing this would
+restore cross-platform parity for =:convergence=, =:convergence-double=,
+=:convergence-index=, and the type test.
 * TODO =print-modal-intervalic-table!=
 ** TODO Variety should check up to a certain precision (configurable)
 ** TODO bounded-ratios that are floating point values should be rationalized or deal with somehow so that ratio->cents can convert to cents (perhaps this should be deal within ratio->cents itself)
-
