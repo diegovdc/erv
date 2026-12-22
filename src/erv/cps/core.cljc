@@ -62,15 +62,14 @@
                                    (set/union c (set (map #(/ 1 %) diff))))))
                     (map set)
                     set))))
-(defn set->maps
-  "Creates a hexany-map"
+(defn- set->maps
   [cps-set]
   (let [archi-factors (::archi-factors (meta cps-set) (fn [_]))]
     (map (fn [pair] {:set pair
                      :archi-set (set (map archi-factors pair))}) cps-set)))
 
 ;; TODO: can this be replaced with the function at utils?
-(defn bound-ratio
+(defn- bound-ratio
 ;;; TODO, how to be able to specify multiple bounding-periods
   "Calculate all the ratios within the bounding-period (e.g. octave, tritave, etc.)
   `normalization-generator` a generator used to normalize the scale so that it
@@ -95,13 +94,13 @@
                             :bounded-ratio ratio
                             :bounding-period nil)))))))))
 
-(defn add-edge
+(defn- add-edge
   ;;  TODO use https://github.com/Engelberg/ubergraph for the graphs
   "Adds to the set of edges of `node-from` the value `node-to`"
   [graph node-from node-to]
   (update graph node-from (comp set conj) node-to))
 
-(defn maps->graph
+(defn- maps->graph
   "A map that connects each node with all the other nodes that share one element
   of the set"
   [hexany-maps]
@@ -124,7 +123,7 @@
                 graph
                 edges))))))
 
-(defn graph->simple-graph
+(defn- graph->simple-graph
   "Convert a graph full of data to a graph of only the pairs"
   [hexany-graph]
   (->> hexany-graph
@@ -132,7 +131,7 @@
               [(k :set) (set (map :set v))]))
        (into {})))
 
-(defn maps->data
+(defn- maps->data
   [scale-sort-fn cps-maps]
   (let [full-graph (maps->graph cps-maps)]
     {:scale (sort-by scale-sort-fn cps-maps)
@@ -141,8 +140,8 @@
               :simple (graph->simple-graph full-graph)}}))
 
 (declare get-cps-description)
-(defn +meta [size factors norm-fac data
-             & {:keys [type] :or {type (str size ")" (count factors))}}]
+(defn- +meta [size factors norm-fac data
+              & {:keys [type] :or {type (str size ")" (count factors))}}]
   (merge {:meta {:scale :cps
                  :period (-> data :scale first :bounding-period)
                  :size (-> data :scale count)
@@ -159,7 +158,7 @@
   (filter #(-> % :set (set/intersection factors) not-empty)
           scale))
 
-(defn find-subcps
+(defn- find-subcps
   [cps-set-size factors sub-cps-set-size subcps-factors-size]
   (let [base-cps (->cps subcps-factors-size factors)
         diff-set-size (Math/abs (core/- cps-set-size sub-cps-set-size))
@@ -223,12 +222,12 @@
 
 (comment (get-cps-description (->cps 2 [1 3 5 7])))
 
-(defn subcps-sets->map [subcps-set]
+(defn- subcps-sets->map [subcps-set]
   (->>  subcps-set
         (map (juxt get-cps-description identity))
         (into {})))
 
-(defn subcps-sets->data [period norm-fac subcps-set]
+(defn- subcps-sets->data [period norm-fac subcps-set]
   (->>  subcps-set
         (map (juxt get-cps-description
                    #(->> %
@@ -245,7 +244,7 @@
 (comment
   (->> (find-subcps 4 [:a :b :c :d] 2 3)))
 
-(defn filter-subcps-map
+(defn- filter-subcps-map
   ([subcps-map factors] (filter-subcps-map subcps-map factors false))
   ([subcps-map factors match-all?]
    (if (empty? factors)
@@ -257,9 +256,9 @@
                                  (keys subcps-map))]
        (select-keys subcps-map filtered-keys)))))
 
-(defn sets-interval [set-a set-b] (/ (apply * set-b) (apply * set-a)))
+(defn- sets-interval [set-a set-b] (/ (apply * set-b) (apply * set-a)))
 
-(defn cps-intervals
+(defn- cps-intervals
   ([cps] (cps-intervals cps false))
   ([cps only-direct?]
    (->> (combo/combinations (into [] cps) 2)
@@ -272,13 +271,14 @@
                         (update set-b assoc set-a (sets-interval set-b set-a)))))
                 {}))))
 
-(defn cps-intervals-as-ratios
+(defn- cps-intervals-as-ratios
   ([cps] (cps-intervals-as-ratios cps false))
   ([cps only-direct?]
    (->> (cps-intervals cps only-direct?)
         (walk/postwalk #(if (set? %) (apply * %) %)))))
 
-(defn denominator*
+;; TODO: use utils functions if exists
+(defn- denominator*
   "Trys to get the denominator for a number,
   if it's a ratio, returns the denominator,
   if the number is an integer, returns 1,
@@ -294,7 +294,7 @@
        (map (juxt key (comp (partial into {}) val)))
        (into {})))
 
-(defn cps-intervals-by-denominator*
+(defn- cps-intervals-by-denominator*
   "Takes the return value of `cps-intervals` and groups the intervals by their
   denominator"
   [cps-intervals]
@@ -302,7 +302,7 @@
        (map (juxt key (comp group-intervals-by-denominator* val)))
        (into {})))
 
-(defn cps-intervals-by-denominator
+(defn- cps-intervals-by-denominator
   "As`cps-intervals-by-denominator*` but composes `cps-intervals` so it only
   takes a `cps`"
   ([cps] (cps-intervals-by-denominator cps false))
@@ -342,7 +342,7 @@
 
 (comment (+subcps (make 2 [1 3 5 7] :period 2) 2 3))
 
-(defn get-possible-subcps-data
+(defn- get-possible-subcps-data
   "Get the cell-row data for all possible subcps -i.e an inverted pascal's traingle. Note the `cps-size` is the cell in the triangle
 
   Returns [[row [cps size]]]"
@@ -363,7 +363,7 @@
     (->> (get-possible-subcps-data size (count factors))
          (reduce #(+all-subcps-row %1 %2) cps-data))))
 
-(defn archi-subcps-sets
+(defn- archi-subcps-sets
   "Archetypal subsets"
   [cps-set-size cps-factors-size]
   (mapcat (fn [[factors-size set-sizes]]
