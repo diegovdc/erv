@@ -85,7 +85,8 @@
          sizes* (->> (or sizes
                          (->> {:max-zig-zags 100
                                :period period
-                               :max-len max-len}
+                               :max-len max-len
+                               :max-denom max-len}
                               (mos-sizes gen*)
                               dedupe
                               (take-while #(<= % max-len)))

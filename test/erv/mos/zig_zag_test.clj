@@ -33,7 +33,13 @@
            (subject/zig-zag 2 11/8))))
   (testing "Increasing max-zig-zags extends the sequence"
     (is (= '(1 1/2 1/3 2/5 3/7 4/9 5/11 6/13 11/24 17/37)
-           (subject/zig-zag 3 11/8)))))
+           (subject/zig-zag 3 11/8))))
+  (testing "Honors max-denom"
+    (is (= '(1 1/2 1/3 2/5)
+           (subject/zig-zag 2 11/8 {:max-denom 5}))))
+  (testing "Max-denom above all denominators matches the default"
+    (is (= (subject/zig-zag 2 11/8)
+           (subject/zig-zag 2 11/8 {:max-denom 100})))))
 
 (deftest mos-sizes-test
   (testing "Default maximums"
@@ -42,7 +48,28 @@
   (testing "Respects max-zig-zags and max-len"
     (is (= [2 3 5 7]
            (subject/mos-sizes 3/2 {:max-zig-zags 5
-                                   :max-len 10})))))
+                                   :max-len 10}))))
+  (testing "Supports max-denom"
+    (is (= [2 3 5 7]
+           (subject/mos-sizes 3/2 {:max-zig-zags 5
+                                   :max-len 10
+                                   :max-denom 10})))))
+
+(deftest mos-sizes-forwards-max-denom-test
+  (let [captured (atom nil)]
+    (with-redefs [subject/zig-zag
+                  (fn [_ _ opts]
+                    (reset! captured opts)
+                    [[]])]
+      (subject/mos-sizes 3/2 {:max-denom 10})
+      (is (= 10 (:max-denom @captured))))))
+
+(deftest mos-sizes-large-partial-quotient-test
+  (is (= (vec (range 2 101))
+         (vec (subject/mos-sizes 2000121985/1000000000
+                                 {:max-zig-zags 100
+                                  :max-len 100
+                                  :max-denom 100})))))
 
 (deftest zig-zag-matches-mos-sizes-test
   (testing "generator 11/8 with period 2"

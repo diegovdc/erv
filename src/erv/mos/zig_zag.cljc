@@ -42,22 +42,28 @@
           [start-r]
           (range steps)))
 
+(defn- z-seq
+  [start-r end-r steps]
+  (->> (iterate (fn [r] (mediant r end-r)) start-r)
+       (take (inc steps))))
+
 (comment
   (z 1 0 3))
 
 (defn zig-zag
   [max-zig-zags x & {:keys [period max-denom] :or {period 2}}]
-  (let [step-pattern (pattern-1-over-x max-zig-zags x {:period period})]
+  (let [step-pattern (pattern-1-over-x max-zig-zags x {:period period})
+        max-denom* (when max-denom (exact.utils/->exact max-denom))]
     (->> step-pattern
          (reduce (fn [acc steps]
-                   (let [z* (z (last acc)
-                               (first (take-last 2 acc))
-                               (int steps))
-                         z** (if max-denom (take-while #(<= (:denom (decompose-ratio %)) max-denom)
-                                                       z*)
-                                 z*)]
-
-                     (concat acc (drop 1 z**))))
+                   (let [start-r (last acc)
+                         end-r (first (take-last 2 acc))
+                         steps (int steps)
+                         z* (if max-denom*
+                              (take-while #(e/<= (:denom (decompose-ratio %)) max-denom*)
+                                          (z-seq start-r end-r steps))
+                              (z start-r end-r steps))]
+                     (concat acc (drop 1 z*))))
                  [(exact.utils/->exact 0) (exact.utils/->exact 1)])
          (drop 1))))
 
@@ -73,11 +79,13 @@
 (defn mos-sizes
   [ratio & {:keys [max-zig-zags
                    max-len
-                   period]
+                   period
+                   max-denom]
             :or {max-zig-zags 5
                  max-len 100
                  period 2}}]
-  (->> (zig-zag max-zig-zags ratio {:period period})
+  (->> (zig-zag max-zig-zags ratio {:period period
+                                    :max-denom max-denom})
        flatten
        (map (comp exact.utils/->native :denom decompose-ratio))
        (drop 1)

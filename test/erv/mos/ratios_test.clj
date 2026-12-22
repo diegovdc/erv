@@ -1,7 +1,8 @@
 (ns erv.mos.ratios-test
   (:require
    [clojure.test :refer [deftest is]]
-   [erv.mos.ratios :as subject]))
+   [erv.mos.ratios :as subject]
+   [erv.mos.zig-zag :as zig-zag]))
 
 (deftest gen->scale-data-vec-test
   (is (= [{:meta
@@ -122,3 +123,13 @@
   (is (= (subject/gen->scale-data-vec 3/2 2 {:max-len 2})
          (subject/gen->mos-ratios 3/2 2 {:max-len 2})))
   (is (subject/ratio-mos? 2 [1 3/2])))
+
+(deftest gen->scale-data-vec-passes-max-denom-test
+  (let [captured (atom nil)]
+    (with-redefs [zig-zag/mos-sizes
+                  (fn [_ opts]
+                    (reset! captured opts)
+                    [2])]
+      (subject/gen->scale-data-vec 3/2 2 {:max-len 7})
+      (is (= 7 (:max-len @captured)))
+      (is (= 7 (:max-denom @captured))))))

@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed the unused `erv.mos.core` presets.
 - Updated Clojure, ClojureScript, and shadow-cljs dependency versions.
 - Updated internal consumers and documentation for the new MOS and visualizer namespaces.
+- Optimized `erv.mos.zig-zag/zig-zag` to generate mediants lazily and stop at `:max-denom`; `mos-sizes` and `gen->scale-data-vec` now forward `max-len` as `max-denom`.
 
 ### Deprecated
 
