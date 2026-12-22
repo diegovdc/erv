@@ -4,19 +4,22 @@
    [clojure.spec.alpha :as s]
    [clojure.test :refer [deftest testing is]]
    [erv.cps.core :as cps :refer [->cps
-                                 maps->data
                                  filter-scale
-                                 set->maps
-                                 bound-ratio
-                                 find-subcps
                                  get-cps-description
-                                 subcps-sets->map
-                                 filter-subcps-map
-                                 cps-intervals
-                                 cps-intervals-as-ratios
-                                 cps-intervals-by-denominator*
-                                 cps-intervals-by-denominator
                                  set-chord]]))
+
+;; Tests for the CPS implementation helpers. These are private vars now, so
+;; access them through their Var objects while keeping the behavior covered.
+(def ^:private maps->data #'cps/maps->data)
+(def ^:private set->maps #'cps/set->maps)
+(def ^:private bound-ratio #'cps/bound-ratio)
+(def ^:private find-subcps #'cps/find-subcps)
+(def ^:private subcps-sets->map #'cps/subcps-sets->map)
+(def ^:private filter-subcps-map #'cps/filter-subcps-map)
+(def ^:private cps-intervals #'cps/cps-intervals)
+(def ^:private cps-intervals-as-ratios #'cps/cps-intervals-as-ratios)
+(def ^:private cps-intervals-by-denominator* #'cps/cps-intervals-by-denominator*)
+(def ^:private cps-intervals-by-denominator #'cps/cps-intervals-by-denominator)
 
 (deftest ->cps-test
   (testing "Creates all possible combinations of the given generators"

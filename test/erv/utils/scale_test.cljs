@@ -5,7 +5,8 @@
    [erv.edo.core :as edo]
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :refer [ratios->scale]]
-   [erv.utils.scale :refer [cross-set dedupe-scale degree-stack diamond
+   [erv.utils.scale :refer [+cents +degree +degrees
+                            cross-set dedupe-scale degree-stack diamond
                             find-subset-degrees get-degrees
                             ji-intervals->scale
                             proportional-chords proportional-difference
@@ -32,6 +33,15 @@
               ratios->scale
               scale-intervals
               exact.utils/make-readable))))
+
+(deftest scale-note-helpers-test
+  (let [scale (-> "1 3/2"
+                  exact.utils/parse-ratios
+                  ratios->scale)]
+    (is (= [0 1] (map :degree (+degree scale))))
+    (is (= [0 1] (map :degree (:scale (+degrees {:scale scale})))))
+    (is (= 0 (:cents (first (+cents scale)))))
+    (is (< 700 (:cents (second (+cents scale))) 702))))
 
 (deftest tritriadic-test
   (testing "Can make a tritriadic scale (Tritriad69)"

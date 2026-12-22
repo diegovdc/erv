@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Completed cross-platform `erv.types` schemas and validation coverage for all scale-data producers, including NEJI, archive, MOS, EDO, CPS, SCL, and Meru data.
 - Human-readable data-type reference in `doc/types.org`.
 - Public `close-lattice!` and `close-pitch-wheel!` APIs for closing visualizer sketches and cleaning up registry entries.
-- MOS public API reference in `doc/mos.org`.
+- MOS public API reference in `doc/mos.org` and README.
+- CPS public API reference in `doc/cps.org`.
+- Test coverage for CPS utility helpers and shared scale note helpers.
 
 ### Changed
 
@@ -32,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated Clojure, ClojureScript, and shadow-cljs dependency versions.
 - Updated internal consumers and documentation for the new MOS and visualizer namespaces.
 - Optimized `erv.mos.zig-zag/zig-zag` to generate mediants lazily and stop at `:max-denom`; `mos-sizes` and `gen->scale-data-vec` now forward `max-len` as `max-denom`.
+- Marked CPS implementation helpers private and replaced the CPS denominator helper with `erv.utils.core/decompose-ratio`.
+- Removed the duplicated ClojureScript format helper from `erv.cps.core`; use `erv.utils.impl/format`.
+- Moved `+cents`, `+degree`, and `+degrees` from `erv.cps.utils` to `erv.utils.scale`.
+- Fixed renamed CPS utility references and cleaned up `erv.cps.utils`.
+- Renamed `erv.cps.utils/make-degree->note` to `degree->note`.
 
 ### Deprecated
 
@@ -48,5 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed ClojureScript NEJI scale generation by making `ratios-sequence` and the ratio-proximity helpers handle native numeric values alongside exact ratios.
+- Pitch-wheel labels now show a note at the period as `1` instead of the period value.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

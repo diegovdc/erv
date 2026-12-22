@@ -2,6 +2,7 @@
   (:require
    [erv.constant-structures.core :refer [analyze]]
    [erv.utils.conversions :as convo]
+   [erv.utils.core :refer [period-reduce]]
    [erv.utils.exact :as exact]
    [erv.utils.ratios :refer [ratios->scale]]))
 
@@ -115,7 +116,7 @@
      :note-cents note-cents
      :note-labels (if (= text-type :cents)
                     (mapv cents->label note-cents)
-                    (mapv #(ratio->display (:bounded-ratio %))
+                    (mapv #(ratio->display (period-reduce period (:bounded-ratio %)))
                           scale+added-notes*))
      :text-type text-type
      :label-size label-size

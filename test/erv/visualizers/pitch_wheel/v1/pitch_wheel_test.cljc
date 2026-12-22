@@ -61,6 +61,14 @@
     (is (= 3 (count (:scale+added-notes result))))
     (is (= 3 (count (:note-angles result))))))
 
+(deftest make-state-period-label-test
+  (let [scale-data {:meta {:period (r 2)}
+                    :scale [{:bounded-ratio (r 1) :bounding-period (r 2)}
+                            {:bounded-ratio (r 3 2) :bounding-period (r 2)}
+                            {:bounded-ratio (r 2) :bounding-period (r 2)}]}
+        result (state/make-state {:scale-data scale-data})]
+    (is (= ["1" "3/2" "1"] (:note-labels result)))))
+
 (deftest make-state-cents-labels-test
   (let [result (state/make-state {:ratios [(r 1) (r 3 2)]
                                   :period (r 2)

@@ -5,6 +5,7 @@
    #?(:cljs [com.gfredericks.exact :as e :refer [* + - - /]])
    [clojure.core :as core]
    [clojure.math.combinatorics :as combo]
+   [erv.utils.conversions :as conv]
    [erv.utils.core :refer [decompose-ratios interval lcm-of-list period-reduce
                            rotate wrap-at]]
    [erv.utils.exact :as exact.utils]
@@ -13,6 +14,17 @@
                              ratios->scale ratios-intervals]]))
 
 (def +degree #'impl/+degree)
+
+(defn +cents
+  "Add a :cents value to each note in `scale`."
+  [scale]
+  (map #(assoc % :cents (conv/ratio->cents (:bounded-ratio %)))
+       scale))
+
+(defn +degrees
+  "Add :degree indices to the notes in the :scale of `scale-data`."
+  [scale-data]
+  (update scale-data :scale +degree))
 
 (defn degree-stack
   "Generate a stack ratios from a single (degree) generator"
@@ -237,4 +249,3 @@
                     (update acc diff (fnil conj []) (mapv :degree ns)))
                   {}
                   proportional-chords-by-notes)}))
-

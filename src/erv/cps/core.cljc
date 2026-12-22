@@ -1,13 +1,12 @@
 (ns erv.cps.core
+  "Combination product set (CPS) scale generation.
+
+  The main entry points are `make`, `+subcps`, `+all-subcps`,
+  `get-subcps-basic-data`, `filter-scale`, and `intersect`."
   ;;  TODO use https://github.com/Engelberg/ubergraph for the graphs
   #?(:cljs (:refer-clojure :exclude [> < >= <= = + - * / numerator denominator integer?
                                      mod rem quot even? odd?]))
-  #_(:require
-     #?(:cljs [com.gfredericks.exact :as e :refer [* + - - /]])
-     [clojure.string])
   (:require
-   #? (:cljs [goog.string :as gstr])
-   #? (:cljs [goog.string.format])
    #?(:cljs [com.gfredericks.exact :as e :refer [> < >= <= = + - * /]])
    #?(:cljs [erv.utils.exact :as exact.utils])
    [clojure.core :as core]
@@ -16,11 +15,8 @@
    [clojure.spec.alpha :as s]
    [clojure.string :as str]
    [clojure.walk :as walk]
-   [erv.utils.core :refer [validate period-reduce]]
+   [erv.utils.core :refer [decompose-ratio validate period-reduce]]
    [erv.utils.scale :refer [+degree]]))
-
-#?(:cljs
-   (def format gstr/format))
 
 (comment
   ;; data prototype
@@ -39,7 +35,12 @@
 (defn- num->kw [n]
   (-> (char (core/+ 65 n)) str str/lower-case keyword))
 
-(defn ->cps [size factors]
+(defn ->cps
+  "Return the CPS set of all `size`-element subsets of `factors`.
+
+  The result is a set of sets with metadata used by `get-cps-description`.
+  Sizes of zero or larger than the number of factors return `#{#{}}`."
+  [size factors]
   (if (core/> size (count factors))
     #{#{}}
     (with-meta
@@ -68,7 +69,9 @@
     (map (fn [pair] {:set pair
                      :archi-set (set (map archi-factors pair))}) cps-set)))
 
-;; TODO: can this be replaced with the function at utils?
+;; CPS nodes retain the unbounded :ratio while period reduction is already
+;; handled by `period-reduce`. `erv.utils.ratios/ratios->scale` sets :ratio to
+;; the bounded value, so it cannot replace this normalization and merge step.
 (defn- bound-ratio
 ;;; TODO, how to be able to specify multiple bounding-periods
   "Calculate all the ratios within the bounding-period (e.g. octave, tritave, etc.)
@@ -207,7 +210,12 @@
 (defn- factors->str [factors]
   (->> factors sort (str/join ".")))
 
-(defn get-cps-description [cps]
+(defn get-cps-description
+  "Return a compact description of a CPS set.
+
+  The description includes the size metadata from `->cps` and lists common
+  factors before a hyphen and non-common factors after it."
+  [cps]
   {:pre [(validate ::cps cps)]}
   (let [constants (apply set/intersection cps)
         non-constants (set/difference (apply set/union cps) constants)]
@@ -277,20 +285,9 @@
    (->> (cps-intervals cps only-direct?)
         (walk/postwalk #(if (set? %) (apply * %) %)))))
 
-;; TODO: use utils functions if exists
-(defn- denominator*
-  "Trys to get the denominator for a number,
-  if it's a ratio, returns the denominator,
-  if the number is an integer, returns 1,
-  if it is a float rationalizes and then returns the denominator."
-  [n]
-  #? (:clj (try (-> n rationalize denominator)
-                (catch Exception e 1))
-      :cljs 1))
-
 (defn- group-intervals-by-denominator* [intervals-map]
   (->> intervals-map
-       (group-by (comp denominator* val))
+       (group-by (comp :denom decompose-ratio val))
        (map (juxt key (comp (partial into {}) val)))
        (into {})))
 
@@ -311,8 +308,11 @@
        cps-intervals-by-denominator*)))
 
 (defn set-chord
-  "Returns a map of sets and intervals for a given set and optionally an interval
-  (denominator)"
+  "Return the interval map for one CPS set from a denominator-grouped map.
+
+  The first argument is the interval structure produced by the internal
+  denominator grouping. `set` is a CPS set; when `interval` is supplied, only
+  chords with that denominator are returned."
   ([cps-intervals-by-denominator set]
    (let [sets (-> cps-intervals-by-denominator
                   (get-in [set])
@@ -325,6 +325,11 @@
      (if sets (assoc sets set interval) '()))))
 
 (defn make
+  "Create a CPS scale data map.
+
+  `size` is the number of factors in each chord and `factors` is the sequence
+  of generators. `:period` defaults to 2 and `:norm-fac` defaults to 1. Returns
+  a CPS data map containing `:meta`, `:scale`, `:nodes`, and `:graphs`."
   [size factors & {:keys [period norm-fac] :or {period 2 norm-fac 1}}]
   (->> factors
        (->cps size)
@@ -334,7 +339,12 @@
        (+meta size factors norm-fac)
        (#(update % :scale +degree))))
 
-(defn +subcps [cps-data set-size factors-size]
+(defn +subcps
+  "Add one family of sub-CPS data to `cps-data` under `:subcps`.
+
+  `set-size` is the number of factors in each sub-CPS chord and `factors-size`
+  is the size of the factor pool used to build those chords."
+  [cps-data set-size factors-size]
   (let [{:keys [cps/size cps/factors period cps/normalized-by]} (:meta cps-data)]
     (update cps-data :subcps merge
             (->> (find-subcps size factors set-size factors-size)
@@ -352,13 +362,20 @@
               [row (range (max 1 (core/+ cps-size (core/- row cps-row)))
                           (inc (min row cps-size)))]))))
 
-(defn +all-subcps-row [cps-data [row cps-sizes]]
+(defn +all-subcps-row
+  "Add all sub-CPS entries in one row of the sub-CPS table.
+
+  `cps-data` is a CPS data map and `[row cps-sizes]` is a row of set sizes,
+  as returned by the internal sub-CPS table builder."
+  [cps-data [row cps-sizes]]
   (reduce (fn [cps-data* set-size]
             (+subcps cps-data* set-size row))
           cps-data
           cps-sizes))
 
-(defn +all-subcps [cps-data]
+(defn +all-subcps
+  "Add all possible sub-CPS families to `cps-data` under `:subcps`."
+  [cps-data]
   (let [{:keys [cps/size cps/factors]} (:meta cps-data)]
     (->> (get-possible-subcps-data size (count factors))
          (reduce #(+all-subcps-row %1 %2) cps-data))))
@@ -390,7 +407,12 @@
 (comment
   (archi-subcps-sets 3 6))
 
-(defn get-subcps-basic-data [cps-data]
+(defn get-subcps-basic-data
+  "Return sorted `[description sets]` pairs for the sub-CPS in `cps-data`.
+
+  Each pair contains the sub-CPS description and the sequence of chord sets
+  from that sub-CPS scale."
+  [cps-data]
   (let [parse-type-as-numbers
         (fn [type*]
           (-> type* first
@@ -443,7 +465,7 @@
     ["2)3 of 2)4 3.5.7" '(#{7 5} #{7 3} #{3 5})]]))
 
 (defn intersect
-  "Get the scale that intersects two cps"
+  "Return the notes of `cps-1` whose `:set` also occurs in `cps-2`."
   [cps-1 cps-2]
   (let [set* (->> cps-2 :scale (map :set) set)]
     (->> cps-1 :scale (filter (fn [note] (set* (note :set)))))))

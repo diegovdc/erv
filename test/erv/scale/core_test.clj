@@ -10,11 +10,7 @@
 
 ;; Setup
 (def hexany
-  (->> [6 7 5 9]
-       (cps/->cps 2)
-       cps/set->maps
-       (cps/bound-ratio 2)
-       (cps/maps->data :bounded-ratio)))
+  (cps/make 2 [6 7 5 9]))
 
 (deftest cps-scale-fulfills-the-scale-spec
   (is (true? (s/valid? :erv.scale.core/scale (hexany :scale)))))

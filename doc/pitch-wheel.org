@@ -82,6 +82,10 @@ Each radial line is labelled with that note's bounded ratio. Each gap between
 adjacent lines is labelled with its interval size in cents, rounded to two
 decimal places. The last gap wraps around by the period.
 
+Ratio labels are period-reduced before display, so a note whose bounded ratio
+equals the period is shown as =1= rather than the period value, matching its
+position at the top of the wheel.
+
 Use =:text-type :cents= to label the note lines with cumulative cents instead
 of ratios. Both the note and interval labels use =:label-size=, which defaults
 to 16.

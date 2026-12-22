@@ -5,7 +5,18 @@ The public MOS API lives in =erv.mos.core=. The implementation namespaces
 =erv.mos.degrees=, =erv.mos.ratios=, and =erv.mos.submos= remain available for
 internal use, but =erv.mos.core= is the recommended entry point.
 
-* =make-mos=
+* Public API
+
+| Name | Arguments | Purpose |
+|------+-----------+---------|
+| =make-mos= | =[period generator]= | Generate the MOS interval sequences for a period and generator. |
+| =make-all= | =[generator mos]= or =[generator mos mos-to-exclude]= | Generate all secondary and traverse sub-MOS entries. |
+| =gen->scale-data-vec= | =[gen period & options]= | Generate a vector of MOS scale-data maps. |
+
+The optional third argument to =make-all= is accepted as =mos-to-exclude= but
+is currently unused.
+
+** =make-mos=
 
 =make-mos= generates the MOS interval sequences for a period and generator.
 The period and generator are numbers, and the result is a vector of interval
@@ -23,11 +34,11 @@ sequences:
 ;;     [1 1 1 1 1 1 1 1 1 1 1 1]]
 #+end_src
 
-* =make-all=
+** =make-all=
 
 =make-all= generates the secondary and traverse sub-MOS entries for a MOS
-pattern and generator. It takes the generator first; an optional third argument
-excludes a MOS pattern from the search.
+pattern and generator. It takes the generator first. The optional third argument
+is reserved for excluding a MOS pattern but is currently unused.
 
 #+begin_src clojure
 (require '[erv.mos.core :as mos])
@@ -41,7 +52,7 @@ excludes a MOS pattern from the search.
 Each entry contains metadata such as =:pattern=, =:period=, =:generator=,
 =:type=, =:true-submos?=, =:submos=, and =:submos-by-mos=.
 
-* =gen->scale-data-vec=
+** =gen->scale-data-vec=
 
 =gen->scale-data-vec= generates all MOS scales for a generator and period and
 returns a vector of scale-data maps. The generator comes first, followed by the
@@ -62,7 +73,7 @@ Each returned map has a =:meta= map and a =:scale= vector of notes. The
 metadata includes MOS fields such as =:mos/pattern=, =:mos/s=, =:mos/L=, and
 =:mos/generator=. See [[file:types.org][Data types]] for the schema reference.
 
-* Deprecated aliases
+** Deprecated aliases
 
 The old names remain available as deprecated aliases:
 
