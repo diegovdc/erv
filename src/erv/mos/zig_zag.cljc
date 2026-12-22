@@ -46,19 +46,24 @@
   (z 1 0 3))
 
 (defn zig-zag
-  [max-zig-zags x & {:keys [period] :or {period 2}}]
+  [max-zig-zags x & {:keys [period max-denom] :or {period 2}}]
   (let [step-pattern (pattern-1-over-x max-zig-zags x {:period period})]
     (->> step-pattern
          (reduce (fn [acc steps]
-                   (concat acc
-                           (drop 1 (z (last acc)
-                                      (first (take-last 2 acc))
-                                      (int steps)))))
+                   (let [z* (z (last acc)
+                               (first (take-last 2 acc))
+                               (int steps))
+                         z** (if max-denom (take-while #(<= (:denom (decompose-ratio %)) max-denom)
+                                                       z*)
+                                 z*)]
+
+                     (concat acc (drop 1 z**))))
                  [(exact.utils/->exact 0) (exact.utils/->exact 1)])
          (drop 1))))
 
 (comment
-  (zig-zag 2 5/4)
+
+  (zig-zag 10 5/4 {:max-denom 100})
 
   (->> (zig-zag 2 5/4)
        flatten
