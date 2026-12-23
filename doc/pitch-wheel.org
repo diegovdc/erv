@@ -134,6 +134,7 @@ overridden. Calling =draw!= without an =:id= creates a new sketch.
 - =:analyze-cs?= — when true, compute and draw non-constant-structure arcs
 - =:text-type= — =:ratios= (default) or =:cents= for the note-line labels
 - =:label-size= — size for note-line and interval labels; default 16
+- =:frame-rate= — draw rate in frames per second; default 24
 - =:on-close= — callback invoked when the sketch closes or
   =close-pitch-wheel!= is called; Quil does not reliably invoke it in
   ClojureScript

@@ -1,4 +1,5 @@
 (ns erv.meru.core
+  "Public Meru API for recurrent series, diagonals, and convergence MOS data."
   (:require
    [clojure.math.combinatorics :as combo]
    [erv.meru.diagonals]
@@ -6,11 +7,20 @@
    [erv.mos.core :refer [gen->scale-data-vec]]
    [erv.utils.core :refer [round2]]))
 
-(def recurrent-series #'erv.meru.recurrent-series/recurrent-series)
+(def recurrent-series
+  "Alias for `erv.meru.recurrent-series/recurrent-series`."
+  #'erv.meru.recurrent-series/recurrent-series)
 
-(def diagonals #'erv.meru.diagonals/diagonals)
+(def diagonals
+  "Alias for `erv.meru.diagonals/diagonals`."
+  #'erv.meru.diagonals/diagonals)
 
 (defn convergence-mos-data
+  "Generate MOS metadata for a convergence value.
+
+  With one argument, uses a period of 2 and a maximum size of 100. The
+  two-argument form takes a config map with `:period` and `:max-size` followed
+  by the convergence value."
   ([convergence-double] (convergence-mos-data {} convergence-double))
   ([{:keys [period max-size]
      :or {period 2 max-size 100}}
@@ -19,6 +29,10 @@
         (map :meta))))
 
 (defn convergence-mos-data-summary
+  "Summarize MOS metadata for Meru diagonals or recurrent-series data.
+
+  Accepts either the data map or a config map followed by the data map. The
+  data map's `:convergence-double` is used to generate the summary."
   ([meru-diagonals-or-series-data] (convergence-mos-data-summary {} meru-diagonals-or-series-data))
   ([{:keys [_period _max-size] :as calc-config}
     {:keys [convergence-double] :as _meru-diagonals-or-series-data}]
@@ -125,7 +139,9 @@
 
          #_(map (comp (juxt :size :total-triads) :meta)))))
 
-(defn harmonic-mean [a b]
+(defn harmonic-mean
+  "Return the harmonic mean of `a` and `b`."
+  [a b]
   (/ (* 2 a b)
      (+ a b)))
 

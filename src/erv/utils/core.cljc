@@ -67,7 +67,44 @@
 
 (defn interval [ratio-a ratio-b] (/ ratio-b ratio-a))
 
-(defn period-reduce
+(defn- native-ratio?
+  [ratio]
+  #?(:clj (float? ratio)
+     :cljs (and (number? ratio)
+                (not (exact.utils/exact? ratio)))))
+
+(defn- period-reduce-type
+  [ratio]
+  (if (native-ratio? ratio)
+    :js/native
+    :exact))
+
+(declare native-period-reduce)
+
+(defmulti period-reduce
+  "Reduce a ratio into the interval [1, period).
+
+  Dispatches on whether the ratio is a native number or an exact value."
+  (fn
+    ([ratio] (period-reduce-type ratio))
+    ([_period ratio] (period-reduce-type ratio))))
+
+(defmethod period-reduce :js/native
+  ([ratio] (period-reduce 2 ratio))
+  ([period ratio] (native-period-reduce period ratio)))
+
+(defn- native-period-reduce
+  [period ratio]
+  (let [period (exact.utils/->native period)
+        ratio (exact.utils/->native ratio)]
+    (loop [ratio ratio]
+      (cond
+        (== ratio period) 1
+        (core/> ratio period) (recur (core// ratio period))
+        (core/< ratio 1) (recur (core/* ratio period))
+        :else ratio))))
+
+(defmethod period-reduce :exact
   ([ratio] (period-reduce 2 ratio))
   ([period ratio]
    (let [_1 (exact.utils/->exact 1)

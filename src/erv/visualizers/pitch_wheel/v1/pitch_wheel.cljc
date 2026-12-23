@@ -11,8 +11,8 @@
 (def ^:private cents-label-offset 24)
 (def ^:private reference-radius 240)
 
-(defn- setup []
-  (q/frame-rate 1))
+(defn- setup [frame-rate]
+  (q/frame-rate frame-rate))
 
 (defn- set-window-title!
   [applet title]
@@ -142,6 +142,7 @@
     :analyze-cs? when true, compute and draw non-constant-structure arcs
     :text-type   :ratios (default) or :cents for the note-line labels
     :label-size  size for note-line and interval labels (default 16)
+    :frame-rate  draw rate in frames per second (default 24)
     :on-close    callback invoked after the sketch closes or
                  `close-pitch-wheel!` is called
     :host        ClojureScript canvas host element or id
@@ -149,9 +150,10 @@
   Reusing an `:id` updates the existing sketch. Current highlights,
   `:text-type`, and `:label-size` are preserved unless the display options are
   supplied in the new config."
-  [{:keys [id scale-data on-close host]
+  [{:keys [id scale-data on-close host frame-rate]
     :or {on-close (fn [])
-         host "pitch-wheel"}
+         host "pitch-wheel"
+         frame-rate 24}
     :as config}]
   (let [existing-pitchwheel (get @pitch-wheels id)
         previous (some-> existing-pitchwheel :data-atom deref)
@@ -182,7 +184,7 @@
                   :title title
                   :host host
                   :settings #(q/smooth 80)
-                  :setup setup
+                  :setup #(setup frame-rate)
                   :draw (draw state)
                   :size [width height]
                   :features [:resizable]

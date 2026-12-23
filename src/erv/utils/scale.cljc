@@ -110,6 +110,22 @@
                 :ratios #{}})
        :scale))
 
+(defn- native-ratio?
+  [ratio]
+  #?(:clj (float? ratio)
+     :cljs (and (number? ratio)
+                (not (exact.utils/exact? ratio)))))
+
+(defn- normalize-ratio
+  [period ratio first-ratio]
+  (period-reduce
+   period
+   (if (or (native-ratio? ratio)
+           (native-ratio? first-ratio))
+     (core// (exact.utils/->native ratio)
+             (exact.utils/->native first-ratio))
+     (/ ratio first-ratio))))
+
 (defn rotate-scale
   [step scale]
   (let [scale* (map-indexed (fn [i n]
@@ -119,10 +135,12 @@
         period (-> scale first :bounding-period)
         rotation (rotate scale* step)
         first-ratio (-> rotation first :bounded-ratio)]
-    (map (fn [n] (let [n* (update n :bounded-ratio (fn [r] (period-reduce period (/ r first-ratio))))]
-                   (if (:ratio n*)
-                     (assoc n* :ratio (:bounded-ratio n*))
-                     n*)))
+    (map (fn [n]
+           (let [n* (update n :bounded-ratio
+                           (fn [r] (normalize-ratio period r first-ratio)))]
+             (if (:ratio n*)
+               (assoc n* :ratio (:bounded-ratio n*))
+               n*)))
          rotation)))
 
 (defn cross-set

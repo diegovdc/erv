@@ -1,0 +1,106 @@
+#+TITLE: Meru API
+#+OPTIONS: toc:nil
+
+The public Meru API lives in =erv.meru.core=. It delegates recurrent series
+and diagonals to the implementation namespaces =erv.meru.recurrent-series=
+and =erv.meru.diagonals=.
+
+* Public API
+
+| Name | Arguments | Purpose |
+|------+-----------+---------|
+| =recurrent-series= | =[config]= | Generate a recurrent integer series with convergence data. |
+| =diagonals= | =[config]= | Generate a Meru diagonal series from Pascal-triangle diagonals. |
+| =convergence-mos-data= | =[convergence-double]= or =[config convergence-double]= | Generate MOS metadata from a convergence value. |
+| =convergence-mos-data-summary= | =[data]= or =[config data]= | Summarize the MOS metadata for Meru diagonals or series data. |
+| =harmonic-mean= | =[a b]= | Return the harmonic mean of two numbers. |
+
+** =recurrent-series=
+
+=recurrent-series= is an alias for
+=erv.meru.recurrent-series/recurrent-series=. It takes a config map with
+=:seed= and either a preset =:formula= or custom recurrence parameters.
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(def meta-slendro
+  (meru/recurrent-series
+   {:seed [1 1 1]
+    :formula :meta-slendro}))
+
+(select-keys meta-slendro
+             [:convergence-double :convergence-index
+              :reached-convergence?])
+#+end_src
+
+Available preset formulas are =:fibonacci=, =:meta-pelog=, and
+=:meta-slendro=. For a custom recurrence, provide =:i1=, =:i2=, and optionally
+=:f=. The result contains =:series=, =:convergence=, =:convergence-double=,
+=:convergence-double-with-precision=, =:convergence-index=, and
+=:reached-convergence?=.
+
+** =diagonals=
+
+=diagonals= is an alias for =erv.meru.diagonals/diagonals=. It generates
+values along Pascal-triangle diagonals and reports convergence data.
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(def meru-diagonals
+  (meru/diagonals
+   {:size 20
+    :slope {:x 1 :y 2}}))
+
+(select-keys meru-diagonals
+             [:convergence-double :convergence-index
+              :reached-convergence?])
+#+end_src
+
+The config accepts =:size=, =:slope=, and optional =:pascal-coord->number=,
+=:convergence?-fn=, and =:convergence-precision=. The result contains
+=:series=, =:series-data=, convergence fields, and optional =:triangle-seed=.
+
+** =convergence-mos-data=
+
+=convergence-mos-data= converts a convergence value into MOS metadata by
+generating MOS scales from its rounded ratio. It accepts an optional config
+with =:period= (default 2) and =:max-size= (default 100).
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(take 3 (meru/convergence-mos-data
+         {:period 2
+          :max-size 4}
+         (:convergence-double meru-diagonals)))
+#+end_src
+
+** =convergence-mos-data-summary=
+
+=convergence-mos-data-summary= returns selected fields from the MOS metadata
+for a diagonals or recurrent-series result.
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(meru/convergence-mos-data-summary
+ {:period 2
+  :max-size 4}
+ meru-diagonals)
+#+end_src
+
+Each summary entry contains =:size=, =:mos/pattern.name=,
+=:mos/sL-ratio.float=, =:mos/s.cents=, and =:mos/L.cents=.
+
+** =harmonic-mean=
+
+=harmonic-mean= returns the harmonic mean of two numbers:
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(meru/harmonic-mean 3 6)
+;; => 4
+#+end_src

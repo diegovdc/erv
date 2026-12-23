@@ -1,13 +1,9 @@
-(ns erv.visualizers.played-notes
-  (:require
-   [erv.utils.exact :as exact]))
+(ns erv.visualizers.played-notes)
 
 (defn- normalize-ratio
+  "Preserve the ratio representation used by the visualizer's scale keys."
   [ratio]
-  #?(:clj ratio
-     :cljs (if (exact/exact? ratio)
-             ratio
-             (exact/->exact ratio))))
+  ratio)
 
 (defn add-played-ratio*
   [lattice-data {:keys [_group-id ratio _color]

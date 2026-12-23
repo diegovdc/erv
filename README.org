@@ -108,7 +108,93 @@ my-mos
 
 See [[file:doc/mos.org][MOS API]] for arguments, return shapes, and more examples.
 
-** TODO Mt. Meru scales
+** Mt. Meru scales
+The public Meru API lives in =erv.meru.core=.
+
+*** Public API
+
+| Name | Arguments | Purpose |
+|------+-----------+---------|
+| =recurrent-series= | =[config]= | Generate a recurrent integer series with convergence data. |
+| =diagonals= | =[config]= | Generate a Meru diagonal series from Pascal-triangle diagonals. |
+| =convergence-mos-data= | =[convergence-double]= or =[config convergence-double]= | Generate MOS metadata from a convergence value. |
+| =convergence-mos-data-summary= | =[data]= or =[config data]= | Summarize MOS metadata for Meru diagonals or series data. |
+| =harmonic-mean= | =[a b]= | Return the harmonic mean of two numbers. |
+
+*** =recurrent-series=
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(def meta-slendro
+  (meru/recurrent-series
+   {:seed [1 1 1]
+    :formula :meta-slendro}))
+
+(select-keys meta-slendro
+             [:convergence-double :convergence-index
+              :reached-convergence?])
+#+end_src
+
+Preset formulas are =:fibonacci=, =:meta-pelog=, and =:meta-slendro=. Custom
+recurrences can supply =:i1=, =:i2=, and optionally =:f=.
+
+*** =diagonals=
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(def meru-diagonals
+  (meru/diagonals
+   {:size 20
+    :slope {:x 1 :y 2}}))
+
+(select-keys meru-diagonals
+             [:convergence-double :convergence-index
+              :reached-convergence?])
+#+end_src
+
+Use =:size=, =:slope=, and optional =:pascal-coord->number=,
+=:convergence?-fn=, and =:convergence-precision=.
+
+*** =convergence-mos-data=
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(take 3 (meru/convergence-mos-data
+         {:period 2
+          :max-size 4}
+         (:convergence-double meru-diagonals)))
+#+end_src
+
+The optional config accepts =:period= (default 2) and =:max-size= (default
+100).
+
+*** =convergence-mos-data-summary=
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(meru/convergence-mos-data-summary
+ {:period 2
+  :max-size 4}
+ meru-diagonals)
+#+end_src
+
+Each summary contains =:size=, =:mos/pattern.name=, =:mos/sL-ratio.float=,
+=:mos/s.cents=, and =:mos/L.cents=.
+
+*** =harmonic-mean=
+
+#+begin_src clojure
+(require '[erv.meru.core :as meru])
+
+(meru/harmonic-mean 3 6)
+#+end_src
+
+See [[file:doc/meru.org][Meru API]] for the full reference.
+
 ** TODO Constant Structures
 ** Visualizers
 *** Horograms
@@ -370,6 +456,7 @@ arcs.
      :analyze-cs? true
      :text-type   :ratios
      :label-size  16
+     :frame-rate  24
      ;; Wilson made his Eiksoany a CS by adding two tones
      :added-notes (->> [140/99 ;; remove the comment to see the CS
                         9/8]
@@ -429,6 +516,8 @@ scale steps.
 Use =:text-type :cents= to show cumulative cents instead of ratios on the note
 lines. =:label-size= sets the size of both the note and interval labels; the
 default is 16.
+
+The draw rate defaults to 24 FPS. Pass =:frame-rate= to override it.
 
 The wheel tracks the live canvas size and stays circular when the window is
 resized.

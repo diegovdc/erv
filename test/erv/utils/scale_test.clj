@@ -146,6 +146,13 @@
                          (->> (ratios->scale [1 5/4 3/2])
                               (map #(assoc % :some-data "hola"))))))))
 
+(deftest rotate-scale-native-test
+  (let [scale (:scale (edo/from-pattern [2 2 1 2 2 2 1]))
+        rotated (rotate-scale 1 scale)]
+    (is (= (count scale) (count rotated)))
+    (is (every? #(and (number? %) (<= 1 % 2))
+                (map :bounded-ratio rotated)))))
+
 (deftest cross-set-test
   (is (= {:meta
           {:scale :cross-set,

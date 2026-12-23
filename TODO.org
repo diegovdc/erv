@@ -171,3 +171,26 @@ restore cross-platform parity for =:convergence=, =:convergence-double=,
 * TODO =print-modal-intervalic-table!=
 ** TODO Variety should check up to a certain precision (configurable)
 ** TODO bounded-ratios that are floating point values should be rationalized or deal with somehow so that ratio->cents can convert to cents (perhaps this should be deal within ratio->cents itself)
+* TODO [#B] Fix =maybe-round= in ClojureScript for exact integer intervals
+** Description
+In =erv/constant_structures/core.cljc=, the ClojureScript branch of
+=maybe-round= preserves exact ratios but converts exact integers to native
+numbers. This breaks inversion of integer intervals, for example with a
+period-3 scale containing 1/1 and 3/1:
+
+#+begin_example
+No protocol method Invert.-invert defined for type number: 3
+#+end_example
+
+** Fix
+Preserve both exact ratios and exact integers:
+
+#+begin_src clojure
+:cljs (if (exact.utils/exact? n)
+        n
+        (round2 6 n))
+#+end_src
+
+** Notes
+This is pre-existing and also affects the old analyzer. Once fixed, rerun the
+non-2-period constant-structure analysis check.

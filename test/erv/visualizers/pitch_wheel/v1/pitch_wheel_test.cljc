@@ -1,8 +1,10 @@
 (ns erv.visualizers.pitch-wheel.v1.pitch-wheel-test
   (:require
    [clojure.test :refer [deftest is testing]]
+   [erv.edo.core :as edo]
    [erv.utils.exact :as exact]
    [erv.utils.ratios :refer [ratios->scale]]
+   [erv.visualizers.played-notes :as played-notes]
    [erv.visualizers.pitch-wheel.v1.state :as state]
    #?(:clj [erv.visualizers.pitch-wheel.v1.pitch-wheel :as pitch-wheel])
    #?(:clj [quil.core :as q])))
@@ -69,6 +71,27 @@
         result (state/make-state {:scale-data scale-data})]
     (is (= ["1" "3/2" "1"] (:note-labels result)))))
 
+(deftest make-state-native-period-label-test
+  (let [result (state/make-state
+                {:scale-data {:meta {:period 2}
+                              :scale [{:bounded-ratio 1 :bounding-period 2}
+                                      {:bounded-ratio 1.5 :bounding-period 2}
+                                      {:bounded-ratio 2 :bounding-period 2}]}})]
+    (is (= ["1" "1.5" "1"] (:note-labels result)))))
+
+(deftest make-state-native-edo-labels-test
+  (let [result (state/make-state
+                {:scale-data (edo/from-pattern [2 2 1 2 2 2 1])})]
+    (is (seq (:note-labels result)))
+    (is (every? string? (:note-labels result)))))
+
+(deftest native-edo-highlight-key-test
+  (let [state-data (state/make-state
+                    {:scale-data (edo/from-pattern [2 2 1 2 2 2 1])})
+        ratio (:bounded-ratio (first (:scale+added-notes state-data)))
+        highlighted (played-notes/add-played-ratio* state-data {:ratio ratio})]
+    (is (contains? (:played-notes highlighted) ratio))))
+
 (deftest make-state-cents-labels-test
   (let [result (state/make-state {:ratios [(r 1) (r 3 2)]
                                   :period (r 2)
@@ -108,6 +131,10 @@
              (is (= [:resizable] (:features @sketch-options)))
              (is (= ::fake-applet
                     (:applet (get @(var-get #'pitch-wheel/pitch-wheels) id))))
+             (let [frame-rate (atom nil)]
+               (with-redefs [q/frame-rate #(reset! frame-rate %)]
+                 ((:setup @sketch-options)))
+               (is (= 24 @frame-rate)))
              (is (seq (:arcs @data-atom)))))
          (finally
            (swap! (var-get #'pitch-wheel/pitch-wheels) dissoc id))))))
