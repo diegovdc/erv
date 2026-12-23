@@ -3,8 +3,18 @@
    [clojure.test :refer [deftest is testing]]
    [erv.lattice.v2 :refer [base-coords combine-nodes connect-nodes
                            custom-connection? get-point-data-difference make-connection
-                           ratio->lattice-point ratios->lattice-data
+                           gen-coords ratio->lattice-point ratios->lattice-data
                            ref-ratio-in-ratio-edges? swap-coords]]))
+
+(deftest gen-coords-test
+  (let [coords (gen-coords 2 40 [2 3 5 7])]
+    (is (= 5 (count coords)))
+    (is (= {:x 0 :y 0} (coords 1)))
+    (is (= {:x 0 :y 0} (coords 2)))
+    (is (= {:x 40 :y 0} (coords 3)))
+    (is (= {:x 0 :y -40} (coords 5)))
+    (is (number? (:x (coords 7))))
+    (is (number? (:y (coords 7))))))
 
 (deftest custom-connection-test
   (is (nil? (custom-connection? 2 {:ratio 3/2} {:ratio 2} #{})))
@@ -68,6 +78,9 @@
           :edges [[{:x 40 :y 0} {:x 80 :y 0}]
                   [{:x 40 :y 0} {:x 0 :y 0}]]}
          (ratios->lattice-data base-coords  [3/2 9/8 2/1])))
+  (testing "Accepts ratio strings"
+    (is (= (ratios->lattice-data base-coords [3/2 9/8 2/1])
+           (ratios->lattice-data base-coords ["3/2" "9/8" "2/1"]))))
   (testing "Will add metadata to edges"
     (is (= [{:diff 1
              :single-factor-diff? true

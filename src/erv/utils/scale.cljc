@@ -26,6 +26,18 @@
   [scale-data]
   (update scale-data :scale +degree))
 
+(defn- native-ratio?
+  [ratio]
+  #?(:clj (float? ratio)
+     :cljs (and (number? ratio)
+                (not (exact.utils/exact? ratio)))))
+
+(defn- multiply-ratio
+  [ratio factor]
+  (if (native-ratio? ratio)
+    (core/* ratio (exact.utils/->native factor))
+    (* ratio (exact.utils/->exact factor))))
+
 (defn degree-stack
   "Generate a stack ratios from a single (degree) generator"
   [{:keys [scale gen offset]}]
@@ -53,7 +65,8 @@
                           (sort-by :bounded-ratio))
         last-interval [(last sorted-scale)
                        (update (first sorted-scale)
-                               :bounded-ratio #(* % (:bounding-period (first sorted-scale))))]]
+                               :bounded-ratio #(multiply-ratio %
+                                                              (:bounding-period (first sorted-scale))))]]
     (->> sorted-scale
          (partition 2 1)
          (into [])
@@ -109,12 +122,6 @@
                {:scale []
                 :ratios #{}})
        :scale))
-
-(defn- native-ratio?
-  [ratio]
-  #?(:clj (float? ratio)
-     :cljs (and (number? ratio)
-                (not (exact.utils/exact? ratio)))))
 
 (defn- normalize-ratio
   [period ratio first-ratio]

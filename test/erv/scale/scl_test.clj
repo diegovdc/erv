@@ -1,7 +1,23 @@
 (ns erv.scale.scl-test
   (:require
    [clojure.test :refer [deftest is testing]]
-   [erv.scale.scl :refer [make-scl-file]]))
+   [erv.scale.scl :refer [format-ratio make-scl-file]]
+   [erv.utils.conversions :as conv]))
+
+(deftest format-ratio-test
+  (testing "Keeps exact fractions within the SCL limits"
+    (is (= "15/14" (format-ratio 15/14)))
+    (is (= "2/1" (format-ratio 2))))
+  (testing "Converts fractions outside the SCL limits to cents"
+    (is (= (str (conv/ratio->cents 1000000/999999))
+           (format-ratio 1000000/999999)))
+    (is (= (str (conv/ratio->cents 999999/1000000))
+           (format-ratio 999999/1000000))))
+  (testing "Whole-number cents still contain a decimal point"
+    (is (= "24000.0" (format-ratio 1048576))))
+  (testing "Native floating-point ratios remain cents"
+    (is (= (str (conv/ratio->cents 1.5))
+           (format-ratio 1.5)))))
 
 (deftest make-scl-file-test
   (testing "Creates the data necessary to create an scl file. Only data necessary is a map with `:scale` and the scale data containing `:bounded-ratio` and `:bounding-period` keys."

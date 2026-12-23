@@ -6,12 +6,16 @@
       [clojure.java.io :refer [make-parents]]
       [clojure.spec.alpha :as spec]
       [clojure.string :as str]
-      [erv.utils.conversions :as conv])]
+      [erv.utils.conversions :as conv]
+      [erv.utils.core :refer [decompose-ratio]]
+      [erv.utils.exact :as exact.utils])]
     :cljs
     [(:require
       [clojure.spec.alpha :as spec]
       [clojure.string :as str]
       [erv.utils.conversions :as conv]
+      [erv.utils.core :refer [decompose-ratio]]
+      [erv.utils.exact :as exact.utils]
       [goog.string :refer [format]]
       goog.string.format)]))
 
@@ -46,6 +50,13 @@
 (comment (spec/explain ::scale-data (cps/make 2 [1 3 5 7])))
 
 (def made-with "Made with the \"erv\" library: https://github.com/diegovdc/erv")
+
+(def ^:private max-scl-ratio 999999)
+
+(defn- native-ratio
+  [ratio]
+  (when (some? ratio)
+    (exact.utils/->native ratio)))
 
 (defn get-cps-meta-description [scale-data]
   (let [{:keys [period]} (:meta scale-data)
@@ -92,15 +103,34 @@
       (= :meru scale-type) (get-meru-meta-description scale-data)
       :else {:name "unkown.scl" :description ""})))
 
-(defn format-ratio [ratio]
-  #?(:clj
-     (cond
-       (= ratio (int ratio)) (str ratio "/" 1)
-       (ratio? ratio) (str ratio)
-       :else (conv/ratio->cents ratio))
-     :cljs (if (= ratio (int ratio))
-             (str ratio "/" 1)
-             (conv/ratio->cents ratio))))
+(defn- ratio-fraction
+  [ratio]
+  #?(:clj (decompose-ratio ratio)
+     :cljs (cond
+             (exact.utils/exact? ratio) (decompose-ratio ratio)
+             (integer? ratio) {:numer ratio :denom 1}
+             :else nil)))
+
+(defn- within-scl-ratio-limit?
+  [{:keys [numer denom]}]
+  (let [numer (exact.utils/->native numer)
+        denom (exact.utils/->native denom)]
+    (and (<= (- max-scl-ratio) numer max-scl-ratio)
+         (<= (- max-scl-ratio) denom max-scl-ratio))))
+
+(defn format-ratio
+  [ratio]
+  (let [fraction (ratio-fraction ratio)]
+    (if (and fraction (within-scl-ratio-limit? fraction))
+      (str (exact.utils/->native (:numer fraction))
+           "/"
+           (exact.utils/->native (:denom fraction)))
+      (let [cents-str (str (conv/ratio->cents ratio))]
+        (cond
+          (str/includes? cents-str ".") cents-str
+          (str/includes? cents-str "e") (str/replace cents-str "e" ".0e")
+          (str/includes? cents-str "E") (str/replace cents-str "E" ".0E")
+          :else (str cents-str ".0"))))))
 
 (defn +bounded-ratio-str [note]
   (assoc note :bounded-ratio-str (format-ratio (note :bounded-ratio))))
@@ -110,10 +140,10 @@
        (map
         #(merge %
                 (+bounded-ratio-str
-                 (if (-> % :bounded-ratio (== 1))
+                 (if (== 1 (native-ratio (:bounded-ratio %)))
                    (assoc % :bounded-ratio (% :bounding-period))
                    %))))
-       (sort-by :bounded-ratio)))
+       (sort-by (comp native-ratio :bounded-ratio))))
 
 (defn make-scl-file [scale-data]
   (let [scale (format-scale-for-scl (:scale scale-data))

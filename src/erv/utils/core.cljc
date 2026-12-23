@@ -65,13 +65,19 @@
         (filter #(and (coprime? % n)
                       (not= % n))))))
 
-(defn interval [ratio-a ratio-b] (/ ratio-b ratio-a))
-
 (defn- native-ratio?
   [ratio]
   #?(:clj (float? ratio)
      :cljs (and (number? ratio)
                 (not (exact.utils/exact? ratio)))))
+
+(defn interval
+  [ratio-a ratio-b]
+  (if (or (native-ratio? ratio-a)
+          (native-ratio? ratio-b))
+    (core// (exact.utils/->native ratio-b)
+            (exact.utils/->native ratio-a))
+    (/ ratio-b ratio-a)))
 
 (defn- period-reduce-type
   [ratio]

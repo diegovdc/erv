@@ -2,6 +2,7 @@
   (:require
    [clojure.test :refer [deftest is testing]]
    [com.gfredericks.exact :as e]
+   [erv.cps.core :as cps]
    [erv.edo.core :as edo]
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :refer [ratios->scale]]
@@ -33,6 +34,13 @@
               ratios->scale
               scale-intervals
               exact.utils/make-readable))))
+
+(deftest scale-intervals-native-period-test
+  (testing "CPS exact ratios with a native period"
+    (is (= 6 (count (scale-intervals (:scale (cps/make 2 [1 3 5 7])))))))
+  (testing "Native EDO ratios"
+    (is (= 7 (count (scale-intervals
+                     (:scale (edo/from-pattern [2 2 1 2 2 2 1]))))))))
 
 (deftest scale-note-helpers-test
   (let [scale (-> "1 3/2"

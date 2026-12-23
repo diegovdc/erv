@@ -59,6 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed ClojureScript NEJI scale generation by making `ratios-sequence` and the ratio-proximity helpers handle native numeric values alongside exact ratios.
 - Pitch-wheel labels now show a note at the period as `1` instead of the period value.
 - Pitch-wheel labels and played-note highlights now support native EDO ratios in ClojureScript.
+- Pitch-wheel scale concatenation now sorts and deduplicates mixed exact/native ratios safely.
 - `erv.utils.core/period-reduce` now supports native numeric ratios, fixing `rotate-scale` and pitch-wheel labels.
+- Fixed `erv.lattice.v2/gen-coords` to preserve native subgroup keys in ClojureScript.
+- Fixed `erv.utils.scale/scale-intervals` to handle exact ratios with native periods and native-ratio scales.
+- SCL export now preserves fractions up to the numerator/denominator limit in both Clojure and ClojureScript, and converts larger ratios to cents.
+- SCL cents output now always includes a decimal point in ClojureScript, and the implicit 1/1 is correctly replaced by the period for mixed exact/native scales.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

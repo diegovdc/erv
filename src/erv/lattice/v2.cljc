@@ -39,7 +39,10 @@
 
 (defn ratio->lattice-point
   [ratio base-coords]
-  (let [{:keys [numerator denominator numer-factors denom-factors]} (analyze-ratio ratio)]
+  (let [ratio (if (string? ratio)
+                (exact.utils/parse-ratio ratio)
+                ratio)
+        {:keys [numerator denominator numer-factors denom-factors]} (analyze-ratio ratio)]
     {ratio {:ratio ratio
             :numerator numerator
             :denominator denominator
@@ -191,12 +194,20 @@
           (recur (rest combined-nodes*) updated-edges #{0 1}))))))
 
 (defn ^:export ratios->lattice-data
-  "NOTE in ClojureScript `ratios` is a list of ratios as strings"
+  "Build lattice data for a sequence of ratios.
+
+  Ratios may be exact values or ratio strings. Native non-integer numbers
+  cannot be decomposed into integer prime factors."
   ([base-coords ratios
     & {:keys [custom-edges period]
        :or {custom-edges #{}
             period 2}}]
    (let [period (exact.utils/->exact period)
+         custom-edges (->> custom-edges
+                           (map #(if (string? %)
+                                   (exact.utils/parse-ratio %)
+                                   %))
+                           set)
          coords-data-map (->> ratios
                               (map #(ratio->lattice-point % base-coords))
                               (into {}))
@@ -270,8 +281,8 @@
     :else
     (let [i        (- gen-idx 1)               ; i=1 for gen-idx=2 (prime 7)
           phase    (- (* 0.25 golden-ratio) 1) ; shift so i=1 gives angle –45°
-          angle    (- (* Math/PI (frac (/ (+ i phase) golden-ratio))))
-          radius   (* step (/ gen-idx (+ gen-idx 2)))] ; grows smoothly to step
+          angle    (- (* Math/PI (frac (clojure.core// (clojure.core/+ i phase) golden-ratio))))
+          radius   (* step (clojure.core// gen-idx (clojure.core/+ gen-idx 2)))] ; grows smoothly to step
       {:x (* radius (Math/cos angle))
        :y (* radius (Math/sin angle))})))            ; always negative for gen-idx≥2
 
@@ -280,7 +291,7 @@
    period   : the prime that acts as the period (must be in subgroup)
    step     : visual scaling factor"
   [period step subgroup]
-  (let [generators (remove #{period} (map #?(:clj bigint :cljs js/BigInt) subgroup))
+  (let [generators (remove #{period} subgroup)
         gen-coords (map-indexed (fn [idx p] [p (coordinate-for-generator idx step)])
                                 generators)]
     (into {}

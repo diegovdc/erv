@@ -31,6 +31,19 @@
     (is (= [a b c]
            (state/concat-scales [a b duplicate-b] [c])))))
 
+(deftest concat-scales-mixed-ratios-test
+  (testing "Sorts mixed native and exact ratios together"
+    (let [scale (state/concat-scales
+                 [{:bounded-ratio 1.0 :bounding-period 2 :scale-order 0}
+                  {:bounded-ratio (r 5 4) :bounding-period 2 :scale-order 1}
+                  {:bounded-ratio 1.5 :bounding-period 2 :scale-order 2}])]
+      (is (= [1.0 (r 5 4) 1.5]
+             (map :bounded-ratio scale)))))
+  (testing "Deduplicates numerically equal native and exact ratios"
+    (is (= 1 (count (state/concat-scales
+                     [{:bounded-ratio 1.25 :bounding-period 2}
+                      {:bounded-ratio (r 5 4) :bounding-period 2}]))))))
+
 (deftest make-state-test
   (let [ratios [(r 1) (r 9 8) (r 5 4) (r 3 2)]
         added-notes [{:bounded-ratio (r 7 4) :color [255 0 0]}]

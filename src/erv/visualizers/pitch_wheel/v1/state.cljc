@@ -41,16 +41,29 @@
                      :steps steps})
                   intervals)))))
 
+(defn- native-ratio
+  [ratio]
+  (when (some? ratio)
+    (exact/->native ratio)))
+
+(defn- same-ratio?
+  [ratio-a ratio-b]
+  (if (and (some? ratio-a) (some? ratio-b))
+    (== (native-ratio ratio-a) (native-ratio ratio-b))
+    (= ratio-a ratio-b)))
+
 (defn concat-scales
   [& scales]
   (->> (flatten scales)
-       (sort-by (juxt :bounded-ratio :scale-order))
+       (sort-by (fn [note]
+                  [(native-ratio (:bounded-ratio note))
+                   (:scale-order note)]))
        (reduce (fn [scale note]
                  (let [last-note (last scale)]
-                   (if (and (= (:bounded-ratio last-note)
-                               (:bounded-ratio note))
-                            (= (:bounding-period last-note)
-                               (:bounding-period note)))
+                   (if (and (same-ratio? (:bounded-ratio last-note)
+                                         (:bounded-ratio note))
+                            (same-ratio? (:bounding-period last-note)
+                                         (:bounding-period note)))
                      scale
                      (conj scale note))))
                [])))
