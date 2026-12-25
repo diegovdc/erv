@@ -71,5 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Made `archive.scala` SCL parsing compatible with ClojureScript and added cross-platform tests.
 - Moved SCL parsing helpers into `erv.scale.scl`, including `parse-scl`, with `archive.scala` delegating to them.
 - Thinned lattice virtual node outlines, reduced virtual label size, and added `:virtual-node-labels` to hide virtual labels.
+- Lattice layout now includes label extents when fitting and centering, uses fixed screen-pixel padding (default 8, configurable with `:view-padding` and `set-view-padding!`), and prevents right-edge label clipping.
+- Fixed lattice played-note highlights being covered by node markers.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

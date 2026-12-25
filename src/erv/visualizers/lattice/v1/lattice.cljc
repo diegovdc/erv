@@ -33,12 +33,17 @@
 (def ^:private default-node-color [255 255 255])
 (def ^:private virtual-node-color [120 120 120])
 (def ^:private edge-stroke-weight 0.2)
+(def ^:private default-view-padding 8)
 (def ^:private virtual-node-diameter 5)
 (def ^:private virtual-node-stroke-weight edge-stroke-weight)
 (def ^:private normal-label-size 5)
 (def ^:private virtual-label-size 4)
 (def ^:private dotted-line-dot-length 2)
 (def ^:private dotted-line-gap-length 3)
+
+(defn- normalize-view-padding
+  [padding]
+  (max 0 (or padding default-view-padding)))
 
 (defn- note-labels
   [scale]
@@ -148,27 +153,70 @@
                        (some? config) (assoc :lattice/config config))))
                  data))))
 
+(defn- label-text
+  [text-type period ratio->node-name ratio->label node-data]
+  (or (:label node-data)
+      (node-name text-type period ratio->node-name ratio->label node-data)))
+
+(defn- node-label-widths
+  [data text-type period ratio->node-name ratio->label virtual-node-labels]
+  (reduce (fn [widths node-data]
+            (if (show-node-label? node-data virtual-node-labels)
+              (let [label (label-text text-type period ratio->node-name
+                                      ratio->label node-data)]
+                (q/text-size (node-label-size node-data))
+                (assoc widths (:ratio node-data) (q/text-width label)))
+              widths))
+          {}
+          data))
+
+(defn- extend-bounds
+  [{:keys [min-x max-x min-y max-y] :as bounds} data label-widths]
+  (reduce (fn [{:keys [min-x max-x min-y max-y] :as bounds} node-data]
+            (if-let [width (get label-widths (:ratio node-data))]
+              (let [x (get-in node-data [:coords :x])
+                    y (get-in node-data [:coords :y])
+                    size (node-label-size node-data)]
+                (assoc bounds
+                       :max-x (max max-x (+ x 2 width))
+                       :min-y (min min-y (- y 0.4 size))))
+              bounds))
+          bounds
+          data))
+
 (defn- view-geometry
-  [width height min-x max-x min-y max-y]
-  (let [x-length (->> [min-x max-x]
-                      (map #(Math/abs %))
-                      (apply + 1)) ;; prevent div by zero below
-        y-length (->> [min-y max-y]
-                      (map #(Math/abs %))
-                      (apply + 1))] ;; prevent div by zero below
-    {:cx (/ width 2)
-     :cy (/ height 2)
-     :zoom (* 0.7 (min (/ width x-length)
-                       (/ height y-length)))}))
+  ([width height min-x max-x min-y max-y]
+   (view-geometry width height min-x max-x min-y max-y
+                  default-view-padding))
+  ([width height min-x max-x min-y max-y padding]
+   (let [padding (normalize-view-padding padding)
+         usable-width (max 1 (- width (* 2 padding)))
+         usable-height (max 1 (- height (* 2 padding)))
+         x-length (inc (- max-x min-x))
+         y-length (inc (- max-y min-y))]
+     {:cx (/ width 2)
+      :cy (/ height 2)
+      :zoom (double
+             (min (/ usable-width x-length)
+                  (/ usable-height y-length)))})))
 
 (defn- draw* [text-type lattice-data]
   (let [lattice-data* @lattice-data
         {:keys [data edges min-x max-x min-y max-y period played-notes
-                ratio->node-name ratio->label virtual-node-labels]}
+                ratio->node-name ratio->label virtual-node-labels
+                view-padding]}
         lattice-data*
-        {:keys [cx cy zoom]}
-        (view-geometry (q/width) (q/height) min-x max-x min-y max-y)
         text-type* @text-type
+        label-widths (node-label-widths data text-type* period ratio->node-name
+                                        ratio->label virtual-node-labels)
+        content-bounds (extend-bounds
+                        {:min-x min-x :max-x max-x
+                         :min-y min-y :max-y max-y}
+                        data label-widths)
+        {:keys [min-x max-x min-y max-y]} content-bounds
+        {:keys [cx cy zoom]}
+        (view-geometry (q/width) (q/height) min-x max-x min-y max-y
+                       view-padding)
         virtual-coord-set (virtual-coords data)]
     (q/background 0)
     (q/translate cx cy)
@@ -198,18 +246,7 @@
                   (:x coords-2)
                   (:y coords-2)))))
     (q/stroke-weight 3.5)
-    (doseq [{:keys [coords ratio] :as node-data} data]
-      (when (and (not (:virtual node-data))
-                 (not-empty (get played-notes ratio)))
-        (doseq [{:keys [index color stroke-weight]
-                 :or {color [170 0 80]
-                      stroke-weight 3.5}}
-                (if (vector? (get played-notes ratio))
-                  (rseq (get played-notes ratio))
-                  (reverse (get played-notes ratio)))]
-          (q/stroke-weight (+ stroke-weight (* index 2)))
-          (apply q/stroke color)
-          (q/point (:x coords) (:y coords))))
+    (doseq [{:keys [coords] :as node-data} data]
       (if (virtual-node-style? node-data)
         (do
           (q/no-fill)
@@ -224,6 +261,20 @@
           (q/point (:x coords) (:y coords))))
       (q/stroke-weight 3.5)
       (q/stroke 255 255))
+    (doseq [{:keys [coords ratio] :as node-data} data]
+      (when (and (not (:virtual node-data))
+                 (not-empty (get played-notes ratio)))
+        (doseq [{:keys [index color stroke-weight]
+                 :or {color [170 0 80]
+                      stroke-weight 3.5}}
+                (if (vector? (get played-notes ratio))
+                  (rseq (get played-notes ratio))
+                  (reverse (get played-notes ratio)))]
+          (q/stroke-weight (+ stroke-weight (* index 2)))
+          (apply q/stroke color)
+          (q/point (:x coords) (:y coords)))))
+    (q/stroke-weight 3.5)
+    (q/stroke 255 255)
     (q/stroke-weight 0)
     #_(q/fill 255 0 0)
     (doseq [{:keys [coords] :as node-data} data]
@@ -232,9 +283,8 @@
         (q/fill (if (virtual-node-style? node-data)
                   virtual-node-color
                   default-node-color))
-        (q/text (or (:label node-data)
-                    (node-name text-type* period ratio->node-name ratio->label
-                               node-data))
+        (q/text (label-text text-type* period ratio->node-name ratio->label
+                            node-data)
                 (+ (:x coords) 2) (- (:y coords) 0.4))))))
 
 (defn- draw [text-type lattice-data]
@@ -254,6 +304,7 @@
            ratio->node-name ;; a map of ratios to string, or a function
            virtual-nodes
            virtual-node-labels
+           view-padding
            custom-edges ;; a set of ratios that should also be connected, i.e. #{17/7}
            on-close
            frame-rate
@@ -264,6 +315,7 @@
          text-type :ratios ;; #{:factors :ratios}
          virtual-nodes true
          virtual-node-labels true
+         view-padding default-view-padding
          frame-rate 24
          host "lattice-canvas"}}]
   (let [ratios (->> (if scale-data
@@ -302,6 +354,7 @@
                                  :ratio->config ratio->config
                                  :virtual-nodes virtual-nodes
                                  :virtual-node-labels virtual-node-labels
+                                 :view-padding (normalize-view-padding view-padding)
                                  :text-type text-type)
                           add-node-labels)
         lattice-data (if existing-lattice
@@ -372,6 +425,15 @@
   "Remove every highlight record from a lattice state atom."
   [lattice-atom]
   (played-notes/remove-all-played-ratios lattice-atom))
+
+(defn set-view-padding!
+  "Set the fixed screen-pixel padding used by the lattice layout.
+
+  Pass nil to restore the default (8 pixels)."
+  [lattice-atom padding]
+  (swap! lattice-atom assoc :view-padding
+         (normalize-view-padding padding))
+  nil)
 
 (defn update-ratios!
   [lattice-atom new-ratios]

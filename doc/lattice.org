@@ -132,6 +132,8 @@ A note may include an optional =:lattice/config=. The accepted values are:
   use =nil= or =false= to disable
 - =:virtual-node-labels= — show labels for virtual nodes; default =true=,
   use =nil= or =false= to hide them
+- =:view-padding= — fixed screen-pixel padding around the fitted content;
+  default 8
 - =:custom-edges= — set of ratios to connect in addition to single-factor
   edges; defaults to =:lattice/custom-edges= metadata or =#{}=
 - =:frame-rate= — draw rate, default 24
@@ -143,7 +145,11 @@ The title is derived from the scale metadata: if =:scl/name= is present, the
 title is =\"<name> (<id>)\"=; otherwise it is =\"(<id>)\"=.
 
 The lattice centers and fits itself using the current canvas size when the
-window is resized.
+window is resized. The fit includes node positions and the space occupied by
+labels, so labels stay visible instead of overflowing the right or top edge.
+The fit uses a fixed screen-pixel padding on each side. Change it with
+=:view-padding= when calling =draw-lattice=, or while running with
+=set-view-padding!=. Passing =nil= restores the default of 8 pixels.
 
 * Highlighting played ratios
 
@@ -174,6 +180,9 @@ The draw defaults for highlights are =:color [170 0 80]= and
 Highlight-only updates do not rebuild the lattice data. They only update the
 =:played-notes= map.
 
+Node markers are drawn before all played-note highlights, so a highlighted
+node remains visibly colored instead of being overpainted by its base marker.
+
 * Updating the lattice
 
 Use =update-ratios!= when the ratio set changes but you want to keep the
@@ -188,9 +197,10 @@ existing lattice canvas and highlight state:
 
 =update-ratios!= recomputes the lattice with the current coordinate map and the
 current =:custom-edges= and =:period=, and preserves =:played-notes=,
-=:ratio->node-name=, =:ratio->label=, =:ratio->config=, =:virtual-nodes=, and
-=:virtual-node-labels=, and =:text-type=. Creating a new =draw-lattice= for the
-same =:id= instead replaces the state and clears played notes.
+=:ratio->node-name=, =:ratio->label=, =:ratio->config=, =:virtual-nodes=,
+=:virtual-node-labels=, =:view-padding=, and =:text-type=. Creating a new
+=draw-lattice= for the same =:id= instead replaces the state and clears played
+notes.
 
 * Closing the lattice
 
@@ -218,6 +228,8 @@ highlight-only messages:
   node. Label and edge calculations reuse this decomposition.
 - Node coordinates are native numbers, and labels are precomputed when the
   lattice data is built or updated.
+- The draw loop measures label widths to refit the lattice to the current
+  canvas and keep labels inside it.
 - Highlight messages only update =:played-notes=. Avoid calling
   =update-ratios!= for highlight-only changes.
 - The draw loop still performs one exact-ratio map lookup per node per frame
@@ -238,4 +250,5 @@ has more detail on the relative cost of exact ratios in ClojureScript.
 | =draw-lattice= | =[opts]= | Create or reuse a lattice sketch. |
 | =remove-all-played-ratios= | =[state]= | Clear all highlight records. |
 | =remove-played-ratio= | =[state ratio-data]= | Remove one highlight record. |
+| =set-view-padding!= | =[state padding]= | Change layout padding at runtime. |
 | =update-ratios!= | =[state ratios]= | Rebuild lattice data for a new ratio set. |

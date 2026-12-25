@@ -322,7 +322,16 @@ Draw a 2D ratio lattice and highlight nodes as notes play.
 (lattice/close-lattice! :demo)
 #+end_src
 
-The lattice refits to the live canvas size when the window is resized.
+The lattice refits to the live canvas size when the window is resized, fitting
+both node positions and label extents so labels stay inside the canvas.
+
+Layout padding is a fixed distance in screen pixels, defaulting to 8. Set
+=:view-padding= when calling =draw-lattice=, or change it while running with
+=set-view-padding!=.
+
+#+begin_src clojure :results output silent
+(lattice/set-view-padding! centaura-lattice 16)
+#+end_src
 
 In ClojureScript single-page apps, call =close-lattice!= from the component's
 unmount lifecycle. This removes the old sketch so remounting creates a fresh

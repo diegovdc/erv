@@ -14,7 +14,7 @@
             :cljs (exact/parse-ratio (str n "/" d)))))
 
 (defn- close? [a b]
-  #?(:clj (< (Math/abs (- a b)) 1e-9)
+  #?(:clj (< (Math/abs (double (- a b))) 1e-9)
      :cljs (< (js/Math.abs (- a b)) 1e-9)))
 
 (deftest add-played-ratio*-test
@@ -54,14 +54,41 @@
    (deftest view-geometry-test
      (let [small (#'lattice/view-geometry 100 100 0 2 0 2)
            large (#'lattice/view-geometry 200 200 0 2 0 2)
-           wide (#'lattice/view-geometry 300 150 0 2 0 2)]
+           wide (#'lattice/view-geometry 300 150 0 2 0 2)
+           shifted (#'lattice/view-geometry 100 100 20 22 20 22)
+           padded (#'lattice/view-geometry 100 100 0 2 0 2 20)]
        (is (close? 50 (:cx small)))
        (is (close? 50 (:cy small)))
-       (is (close? (* 0.7 (/ 100 3)) (:zoom small)))
-       (is (close? (* 2 (:zoom small)) (:zoom large)))
+       (is (close? (/ (- 100 16) 3) (:zoom small)))
+       (is (close? (/ (- 200 16) 3) (:zoom large)))
        (is (close? 150 (:cx wide)))
        (is (close? 75 (:cy wide)))
-       (is (close? (* 0.7 (/ 150 3)) (:zoom wide))))))
+       (is (close? (/ (- 150 16) 3) (:zoom wide)))
+       (is (close? (/ (- 100 16) 3) (:zoom shifted)))
+       (is (close? (/ (- 100 40) 3) (:zoom padded))))))
+
+#?(:clj
+   (deftest extend-bounds-test
+     (let [bounds {:min-x 0 :max-x 80 :min-y -80 :max-y 0}
+           data [{:ratio 3/2 :coords {:x 80 :y 0} :label "P5"}
+                 {:ratio 1 :coords {:x 0 :y -80} :label "root"}]
+           extended (#'lattice/extend-bounds bounds data {3/2 14 1 4})]
+       (is (= 96 (:max-x extended)))
+       (is (= 0 (:min-x extended)))
+       (is (= 0 (:max-y extended)))
+       (is (close? -85.4 (:min-y extended))))))
+
+#?(:clj
+   (deftest node-label-widths-test
+     (with-redefs [q/text-size (constantly nil)
+                   q/text-width (fn [s] (* 2 (count s)))]
+       (let [data [{:ratio 3/2 :coords {:x 0 :y 0} :label "P5"}
+                   {:ratio 5/4 :coords {:x 1 :y 0} :label "M3"
+                    :virtual true}]]
+         (is (= {3/2 4}
+                (#'lattice/node-label-widths data (atom :ratios) 2 nil nil nil)))
+         (is (= {3/2 4 5/4 4}
+                (#'lattice/node-label-widths data (atom :ratios) 2 nil nil true)))))))
 
 #?(:clj
    (deftest draw-lattice-test
@@ -118,7 +145,8 @@
                    {:scale [{:bounded-ratio 3/2 :bounding-period 2
                              :lattice/config {:color [1 2 3]}}
                             {:bounded-ratio 5/4 :bounding-period 2
-                             :lattice/config :virtual}]}})]
+                             :lattice/config :virtual}]}
+                   :view-padding 20})]
              (is (= {:color [1 2 3]}
                     (:lattice/config
                      (some #(when (= 3/2 (:ratio %)) %)
@@ -126,7 +154,8 @@
              (is (= :virtual
                     (:lattice/config
                      (some #(when (= 5/4 (:ratio %)) %)
-                           (:data @data-atom)))))))
+                           (:data @data-atom)))))
+             (is (= 20 (:view-padding @data-atom)))))
          (finally
            (swap! (var-get #'lattice/lattices) dissoc id))))))
 
@@ -155,6 +184,39 @@
              (is (nil? (:virtual-node-labels @data-atom)))))
          (finally
            (swap! (var-get #'lattice/lattices) dissoc id))))))
+
+#?(:clj
+   (defn- drawn-point-strokes
+     [lattice-state]
+     (let [current-stroke (atom nil)
+           strokes (atom [])]
+       (with-redefs [q/width (constantly 600)
+                     q/height (constantly 600)
+                     q/background (fn [& _])
+                     q/translate (fn [& _])
+                     q/scale (fn [& _])
+                     q/stroke (fn [& args] (reset! current-stroke (vec args)))
+                     q/fill (fn [& _])
+                     q/stroke-weight (fn [& _])
+                     q/line (fn [& _])
+                     q/point (fn [& _] (swap! strokes conj @current-stroke))
+                     q/ellipse (fn [& _])
+                     q/no-fill (fn [])
+                     q/text-size (fn [& _])
+                     q/text-width (fn [& _] 0)
+                     q/text (fn [& _])]
+         (#'lattice/draw* (atom :ratios) (atom lattice-state))
+         @strokes))))
+
+#?(:clj
+   (deftest draw-lattice-highlight-order-test
+     (let [data-atom (with-redefs [q/sketch (fn [& _] ::fake-applet)]
+                       (lattice/draw-lattice {:ratios [1 3/2]}))]
+       (lattice/add-played-ratio data-atom {:ratio 1 :color [255 0 0]})
+       (lattice/add-played-ratio data-atom {:ratio 3/2 :color [255 0 0]})
+       (is (= [[255 255 255] [255 255 255]
+               [255 0 0] [255 0 0]]
+              (drawn-point-strokes @data-atom))))))
 
 #?(:clj
    (deftest node-style-test
@@ -188,6 +250,16 @@
          (is (= 1 @close-count))
          (finally
            (swap! (var-get #'lattice/lattices) dissoc id))))))
+
+#?(:clj
+   (deftest set-view-padding!-test
+     (let [state (atom {:view-padding 8})]
+       (is (nil? (lattice/set-view-padding! state 20)))
+       (is (= 20 (:view-padding @state)))
+       (lattice/set-view-padding! state nil)
+       (is (= 8 (:view-padding @state)))
+       (lattice/set-view-padding! state -5)
+       (is (= 0 (:view-padding @state))))))
 
 #?(:clj
    (deftest update-ratios!-preserves-coords-test
