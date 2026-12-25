@@ -606,6 +606,29 @@ component's unmount lifecycle so remounting creates a fresh canvas.
 See [[file:doc/pitch-wheel.org][Pitch wheel documentation]] for ratios input,
 state details, and performance notes.
 
+** SCL files
+
+The =erv.scale.scl= namespace writes and parses Scala scale files. Use
+=make-scl-file= to produce an SCL string, or =parse-scl= to parse one into
+scale data:
+
+#+begin_src clojure :results output silent
+(require '[erv.scale.scl :as scl])
+
+(scl/parse-scl
+ "! example.scl
+!
+Example scale
+ 2
+!
+ 3/2
+ 2/1")
+#+end_src
+
+The parser accepts ratios, cents, comments, and trailing pitch labels.
+File-system helpers such as =spit-file= remain JVM-only; the pure parsing and
+formatting functions work in both Clojure and ClojureScript.
+
 ** TODO EDOs
 ** TODO Scale utilities
 ** TODO Beating analyzer

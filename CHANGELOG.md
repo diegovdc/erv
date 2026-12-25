@@ -68,5 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an optional `:label` string to scale notes for custom visualizer labels.
 - Added optional lattice virtual nodes with `:virtual-nodes` (default true), and per-note lattice node styling via `:lattice/config`.
 - Added optional pitch-wheel virtual guide lines via `:virtual-lines`, drawn as dashed lines without affecting intervals, arcs, or highlighting.
+- Made `archive.scala` SCL parsing compatible with ClojureScript and added cross-platform tests.
+- Moved SCL parsing helpers into `erv.scale.scl`, including `parse-scl`, with `archive.scala` delegating to them.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

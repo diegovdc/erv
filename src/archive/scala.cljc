@@ -1,31 +1,29 @@
 (ns archive.scala
   "Parse the scala archive: https://huygens-fokker.org/docs/scalesdir.txt,
-  https://huygens-fokker.org/scala/downloads.html, https://huygens-fokker.org/docs/scales.zip"
-  (:require [clojure.data.json :as json]
-            [clojure.java.io :as io]
+  https://huygens-fokker.org/scala/downloads.html, https://huygens-fokker.org/docs/scales.zip.
+  SCL parsing works on both Clojure and ClojureScript; filesystem helpers are
+  JVM-only."
+  (:require #?(:clj [clojure.data.json :as json])
+            #?(:clj [clojure.java.io :as io])
             [clojure.string :as str]
-            [erv.utils.conversions :as conv]))
+            [erv.scale.scl :as scl]))
 
 (defn get-scl-files []
-  (->> (file-seq (io/file "./src/archive/huygens-fokker-scala-archive"))
-       (remove #(.isDirectory %))
-       (map #(slurp (.getPath %)))))
+  #?(:clj
+     (->> (file-seq (io/file "./src/archive/huygens-fokker-scala-archive"))
+          (remove #(.isDirectory %))
+          (map #(slurp (.getPath %))))
+     :cljs
+     (throw (js/Error.
+             "Cannot read Scala archive files in ClojureScript; use parse-file on SCL text."))))
 
 (def source "https://huygens-fokker.org/docs/scales.zip")
 
 (defn get-title [scl]
-  (some-> scl
-          (str/split #"\n")
-          first
-          (str/split #"!")
-          second
-          str/trim))
+  (scl/get-title scl))
+
 (defn get-description [scl]
-  (some-> scl
-          (str/split #"\n")
-          (->> (drop-while #(= \! (first %))))
-          first
-          str/trim))
+  (scl/get-description scl))
 (comment
   (def test-scale "!
 0A440Lucy06Tuned 1b4s RootKeyA = CC#DD#EFF#GG#ABbB
@@ -43,54 +41,33 @@
  1009.01407
  1077.46483
  2/1")
-  (get-title test-scale)
-  (get-description test-scale))
+   (get-title test-scale)
+   (get-description test-scale))
 
 ;;;;;;;;;;;;;
 ;;; Parse
 ;;;;;;;;;;;;;
 
 (defn parse-scale [scl]
-  (-> scl (str/split #"\n")
-      (->>
-       (remove #(or (= \! (first %))
-                    (= \; (first %))
-                    (str/blank? %)))       ; remove comment and empty lines
-       (drop 1)                         ; drop description
-       ;;  get all numbers
-       (map #(-> % str/trim (str/split #"[ !]") first read-string))
-       (filter number?)
-       (drop 1))))                    ; drop scale size
+  (scl/parse-scale scl))
 
 (comment
   (parse-scale (slurp "/Users/diego/Music/tunings/SD-53_v.2_scala_files/5_Ambient tunings/lyamsy-octophone.scl"))
   (parse-file
    (slurp "/Users/diego/Music/tunings/tieminos-archive/diffracted_meta-slendro/diffracted-meta-slendro_no1.scl")))
 
-(defn- get-ratio [num]
-  (if (or (int? num) (ratio? num))
-    num
-    (conv/cents->ratio num)))
-
 (defn get-scale [scl]
-  (let [scale (parse-scale scl)
-        period (last scale)
-        ratios* (map get-ratio scale)
-        ;; remove the period (last item) and add a 1 at the front
-        ratios (conj (drop-last 1 ratios*) 1)]
-    (map (fn [ratio] {:bounded-ratio ratio
-                      :bounding-period period})
-         ratios)))
+  (scl/get-scale scl))
 
 (comment (parse-scale test-scale))
 
 (defn parse-file [scl]
-  (let [scale (get-scale scl)]
+  (let [{:keys [meta scale]} (scl/parse-scl scl)]
     {:meta {:scale :scala-archive
             :source source
-            :size (count scale)
-            :filename (get-title scl)
-            :description (get-description scl)}
+            :size (:size meta)
+            :filename (:scl/name meta)
+            :description (:scl/description meta)}
      :scale scale}))
 ;;;;;;;;;;;
 ;;; Write
@@ -107,16 +84,22 @@
        (map parse-file)))
 
 (defn write-archive-json [path]
-  (->> (parse-files)
-       (#(json/write-str % :key-fn keyword->camel))
-       (spit path)
-       ((constantly :done))))
+  #?(:clj
+     (->> (parse-files)
+          (#(json/write-str % :key-fn keyword->camel))
+          (spit path)
+          ((constantly :done)))
+     :cljs
+     (throw (js/Error. "Cannot write Scala archive JSON in ClojureScript."))))
 
 (defn write-archive-edn [path]
-  (->> (parse-files)
-       (pr-str)
-       (spit path)
-       ((constantly :done))))
+  #?(:clj
+     (->> (parse-files)
+          (pr-str)
+          (spit path)
+          ((constantly :done)))
+     :cljs
+     (throw (js/Error. "Cannot write Scala archive EDN in ClojureScript."))))
 
 (comment
   (write-archive-json "src/archive/scala-archive.json")

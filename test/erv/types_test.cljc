@@ -12,7 +12,7 @@
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :as ratios]
    [erv.utils.scale :as scale]
-   #?(:clj [archive.scala :as scala])
+   [archive.scala :as scala]
    [malli.core :as m]))
 
 (defn- valid?
@@ -101,26 +101,24 @@
               {:seed [1 1 1]
                :formula :meta-slendro}))))
 
-#?(:clj
-   (def ^:private sample-scl
-     "! sample.scl
+(def ^:private sample-scl
+  "! sample.scl
 !
 Sample scale
  2
 !
  3/2
- 2/1"))
+ 2/1")
 
-#?(:clj
-   (deftest archive-scale-data-types-test
-     (testing "get-scale note shape"
-       (let [scale (scala/get-scale sample-scl)]
-         (is (seq scale))
-         (valid? types/Note (first scale))))
-     (testing "parse-file scale data"
-       (valid? types/ScaleData (scala/parse-file sample-scl)))
-     (testing "parse-files scale data"
-       (with-redefs [scala/get-scl-files (constantly [sample-scl])]
-         (let [scales (scala/parse-files)]
-           (is (= 1 (count scales)))
-           (valid? types/ScaleData (first scales)))))))
+(deftest archive-scale-data-types-test
+  (testing "get-scale note shape"
+    (let [scale (scala/get-scale sample-scl)]
+      (is (seq scale))
+      (valid? types/Note (first scale))))
+  (testing "parse-file scale data"
+    (valid? types/ScaleData (scala/parse-file sample-scl)))
+  (testing "parse-files scale data"
+    (with-redefs [scala/get-scl-files (constantly [sample-scl])]
+      (let [scales (scala/parse-files)]
+        (is (= 1 (count scales)))
+        (valid? types/ScaleData (first scales))))))

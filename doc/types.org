@@ -100,6 +100,9 @@ metadata map is optional, and notes only need =:bounded-ratio= and
  :content  "! unknown.scl\n!..."}
 #+end_src
 
+=erv.scale.scl/parse-scl= reads SCL text into scale data with the parsed
+=:scl/name= and =:scl/description= metadata.
+
 * Meru data
 
 - =MeruBaseData= — common convergence fields: =:convergence-double= (nullable),

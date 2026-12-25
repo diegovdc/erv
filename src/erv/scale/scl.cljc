@@ -168,6 +168,96 @@
      :cljs (throw (js/Error. "Cannot spit file in JS, use make-scl-file instead"))))
 
 ;;;;;;;;;;;
+;; Reading
+;;;;;;;;;;;
+
+(defn- pitch-value?
+  [value]
+  #?(:clj (number? value)
+     :cljs (or (number? value) (exact.utils/exact? value))))
+
+(defn- parse-pitch-value
+  [value]
+  #?(:clj (read-string value)
+     :cljs (if (str/includes? value "/")
+             (exact.utils/parse-ratio value)
+             (js/parseFloat value))))
+
+(defn- scale-token-data
+  [scl]
+  (-> scl
+      (str/split #"\n")
+      (->>
+       (remove #(or (= \! (first %))
+                    (= \; (first %))
+                    (str/blank? %)))
+       (drop 1)
+       (map #(-> % str/trim (str/split #"[ !]") first))
+       (keep (fn [token]
+               (let [value (parse-pitch-value token)]
+                 (when (pitch-value? value)
+                   [token value]))))
+       (drop 1))))
+
+(defn get-title
+  "Get the SCL scale title from the first comment line."
+  [scl]
+  (some-> scl
+          (str/split #"\n")
+          first
+          (str/split #"!")
+          second
+          str/trim))
+
+(defn get-description
+  "Get the SCL scale description from the first non-comment line."
+  [scl]
+  (some-> scl
+          (str/split #"\n")
+          (->> (drop-while #(= \! (first %))))
+          first
+          str/trim))
+
+(defn parse-scale
+  "Parse the pitch values in an SCL string.
+
+  Returns a sequence containing ratios or cents, matching the SCL pitch lines."
+  [scl]
+  (mapv second (scale-token-data scl)))
+
+(defn get-scale
+  "Convert an SCL string into scale-note maps.
+
+  Each note has `:bounded-ratio` and `:bounding-period`."
+  [scl]
+  (let [token-data (scale-token-data scl)
+        period (second (last token-data))
+        ratios* (map (fn [[token value]]
+                       (if (str/includes? token ".")
+                         (conv/cents->ratio value)
+                         value))
+                     token-data)
+        ratios (conj (drop-last 1 ratios*) 1)]
+    (map (fn [ratio]
+           {:bounded-ratio ratio
+            :bounding-period period})
+         ratios)))
+
+(defn parse-scl
+  "Parse an SCL string into scale data.
+
+  The returned map has `:scale` notes and `:meta` with the parsed title and
+  description when present."
+  [scl]
+  (let [scale (get-scale scl)
+        title (get-title scl)
+        description (get-description scl)]
+    {:meta (cond-> {:size (count scale)}
+             title (assoc :scl/name title)
+             description (assoc :scl/description description))
+     :scale scale}))
+
+;;;;;;;;;;;
 ;; KBM Files
 ;;;;;;;;;;;
 
