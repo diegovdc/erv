@@ -82,12 +82,16 @@ treated as part of the node set for the rest of the graph construction, so
 other notes may connect to them as if they were real notes.
 
 Virtual nodes are marked with =:virtual true= in =:data=. They are drawn as
-subdued grey outlined circles, their labels are subdued grey, and connections
-touching them use subdued grey dotted lines. Played-note highlights remain
-unchanged and are not applied to generated virtual nodes.
+subdued grey outlined circles with very thin outlines, their labels are
+smaller and subdued grey, and connections touching them use subdued grey
+dotted lines. Played-note highlights remain unchanged and are not applied to
+generated virtual nodes.
 
 Set =:virtual-nodes= to =nil= or =false= to disable automatic virtual nodes and
 keep the older nearest-node fallback behavior.
+
+Set =:virtual-node-labels= to =nil= or =false= to hide the labels of virtual
+nodes while still drawing their circles and connections.
 
 * Node styling
 
@@ -126,6 +130,8 @@ A note may include an optional =:lattice/config=. The accepted values are:
 - =:ratio->node-name= — optional map or function for custom node labels
 - =:virtual-nodes= — whether to add automatic virtual nodes; default =true=,
   use =nil= or =false= to disable
+- =:virtual-node-labels= — show labels for virtual nodes; default =true=,
+  use =nil= or =false= to hide them
 - =:custom-edges= — set of ratios to connect in addition to single-factor
   edges; defaults to =:lattice/custom-edges= metadata or =#{}=
 - =:frame-rate= — draw rate, default 24
@@ -183,8 +189,8 @@ existing lattice canvas and highlight state:
 =update-ratios!= recomputes the lattice with the current coordinate map and the
 current =:custom-edges= and =:period=, and preserves =:played-notes=,
 =:ratio->node-name=, =:ratio->label=, =:ratio->config=, =:virtual-nodes=, and
-=:text-type=. Creating a new =draw-lattice= for the same =:id= instead replaces
-the state and clears played notes.
+=:virtual-node-labels=, and =:text-type=. Creating a new =draw-lattice= for the
+same =:id= instead replaces the state and clears played notes.
 
 * Closing the lattice
 

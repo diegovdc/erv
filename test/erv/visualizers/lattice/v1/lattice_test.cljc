@@ -147,7 +147,12 @@
                             {:id id
                              :scale-data scale-data
                              :virtual-nodes nil})]
-             (is (not-any? :virtual (:data @data-atom)))))
+             (is (not-any? :virtual (:data @data-atom))))
+           (let [data-atom (lattice/draw-lattice
+                            {:id id
+                             :scale-data scale-data
+                             :virtual-node-labels nil})]
+             (is (nil? (:virtual-node-labels @data-atom)))))
          (finally
            (swap! (var-get #'lattice/lattices) dissoc id))))))
 
@@ -160,7 +165,14 @@
             (#'lattice/node-color {:lattice/config {:color [1 2 3]}})))
      (is (= #{[0 0]}
             (#'lattice/virtual-coords
-             [{:coords {:x 0 :y 0} :lattice/config :virtual}])))))
+             [{:coords {:x 0 :y 0} :lattice/config :virtual}])))
+     (is (true? (#'lattice/show-node-label? {:virtual true} true)))
+     (is (not (#'lattice/show-node-label? {:virtual true} nil)))
+     (is (true? (#'lattice/show-node-label? {} nil)))
+     (is (= 4 (#'lattice/node-label-size {:virtual true})))
+     (is (= 5 (#'lattice/node-label-size {})))
+     (is (= @#'lattice/edge-stroke-weight
+            @#'lattice/virtual-node-stroke-weight))))
 
 #?(:clj
    (deftest close-lattice-test

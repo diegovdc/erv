@@ -70,5 +70,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added optional pitch-wheel virtual guide lines via `:virtual-lines`, drawn as dashed lines without affecting intervals, arcs, or highlighting.
 - Made `archive.scala` SCL parsing compatible with ClojureScript and added cross-platform tests.
 - Moved SCL parsing helpers into `erv.scale.scl`, including `parse-scl`, with `archive.scala` delegating to them.
+- Thinned lattice virtual node outlines, reduced virtual label size, and added `:virtual-node-labels` to hide virtual labels.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

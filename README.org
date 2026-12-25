@@ -363,9 +363,11 @@ By default, =:virtual-nodes= is true. When an orphan note would otherwise be
 connected to another note at a factor difference greater than one, the lattice
 inserts the missing intermediate ratios as virtual nodes so automatic
 connections stay at a single-factor difference. Virtual nodes are drawn as
-subdued grey outlined circles and their connections use subdued grey dotted
-lines. Their labels are subdued too. Highlighting remains unaffected and is
-not applied to generated virtual nodes.
+subdued grey outlined circles with very thin outlines, and their connections
+use subdued grey dotted lines. Their labels are smaller and subdued too.
+Highlighting remains unaffected and is not applied to generated virtual nodes.
+
+Pass =:virtual-node-labels nil= to hide the labels of virtual nodes.
 
 Pass =:virtual-nodes nil= to disable this and keep the older nearest-node
 fallback behavior:
