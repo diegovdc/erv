@@ -52,6 +52,17 @@
                   (ratios->lattice-data base-coords)
                   exact.utils/make-readable))))))
 
+(deftest virtual-nodes-test
+  (let [ratios (exact.utils/parse-ratios "5/4 9/8 2/1")
+        result (ratios->lattice-data base-coords ratios)
+        virtual-ratio (exact.utils/parse-ratio "3/2")]
+    (is (some #(and (= virtual-ratio (:ratio %)) (:virtual %))
+              (:data result)))
+    (is (every? #(= 1 (:diff (meta %))) (:edges result)))
+    (is (not-any? :virtual
+                  (:data (ratios->lattice-data base-coords ratios
+                                               :virtual-nodes false))))))
+
 (deftest custom-connection-test
   (let [[r1 r2] (exact.utils/parse-ratios "3/2 2/1")]
     (is (nil? (custom-connection? 2 {:ratio r1} {:ratio r2} #{})))

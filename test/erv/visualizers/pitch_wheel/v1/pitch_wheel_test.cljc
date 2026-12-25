@@ -114,6 +114,63 @@
     (is (= 18 (:label-size result)))
     (is (= ["0.00" "701.96"] (:note-labels result)))))
 
+(deftest make-state-note-labels-test
+  (let [scale-data {:meta {:period (r 2)}
+                    :scale [{:bounded-ratio (r 1) :bounding-period (r 2)
+                             :label "root"}
+                            {:bounded-ratio (r 3 2) :bounding-period (r 2)
+                             :label "fifth"}
+                            {:bounded-ratio (r 2) :bounding-period (r 2)
+                             :label "octave"}]}]
+    (testing "Uses note labels from scale data"
+      (is (= ["root" "fifth" "octave"]
+             (:note-labels (state/make-state {:scale-data scale-data})))))
+    (testing "Note labels override cents text-type"
+      (is (= ["root" "fifth" "octave"]
+             (:note-labels (state/make-state {:scale-data scale-data
+                                               :text-type :cents}))))))
+  (testing "Uses added note labels"
+    (let [result (state/make-state {:ratios [(r 1) (r 3 2)]
+                                    :period (r 2)
+                                    :text-type :cents
+                                    :added-notes [{:bounded-ratio (r 7 4)
+                                                   :label "seventh"}]})]
+      (is (= ["0.00" "701.96" "seventh"] (:note-labels result))))))
+
+(deftest make-state-virtual-lines-test
+  (let [ratios [(r 1) (r 3 2)]
+        virtual-lines [{:bounded-ratio (r 5 4)
+                        :bounding-period (r 2)}
+                       {:bounded-ratio (r 7 4)
+                        :bounding-period (r 2)}]
+        base (state/make-state {:ratios ratios
+                                :period (r 2)
+                                :analyze-cs? true})
+        result (state/make-state {:ratios ratios
+                                  :period (r 2)
+                                  :analyze-cs? true
+                                  :virtual-lines virtual-lines})]
+    (is (= virtual-lines (:virtual-lines result)))
+    (is (= 2 (count (:virtual-line-angles result))))
+    (is (= (state/ratio->radians (r 5 4) (r 2))
+           (first (:virtual-line-angles result))))
+    (is (= (:scale+added-notes base) (:scale+added-notes result)))
+    (is (= (:note-angles base) (:note-angles result)))
+    (is (= (:note-cents base) (:note-cents result)))
+    (is (= (:note-labels base) (:note-labels result)))
+    (is (= (:interval-cents base) (:interval-cents result)))
+    (is (= (:interval-labels base) (:interval-labels result)))
+    (is (= (:interval-angles base) (:interval-angles result)))
+    (is (= (:arcs base) (:arcs result)))
+    (is (= {} (:played-notes result)))))
+
+(deftest concat-scales-keeps-first-label-test
+  (let [first-note {:bounded-ratio (r 3 2) :bounding-period (r 2)}
+        duplicate {:bounded-ratio (r 3 2) :bounding-period (r 2)
+                   :label "duplicate"}]
+    (is (= [first-note]
+           (state/concat-scales [first-note duplicate])))))
+
 (deftest make-state-arcs-test
   (let [result (state/make-state {:ratios [(r 1) (r 9 8) (r 5 4) (r 3 2)]
                                   :period (r 2)

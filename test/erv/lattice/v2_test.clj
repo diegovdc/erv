@@ -92,7 +92,15 @@
              :custom-connection nil
              :num-diff {3 2}
              :denom-diff {}}]
-           (map meta (:edges (ratios->lattice-data base-coords [5/4 9/8 2/1])))))))
+           (map meta (:edges (ratios->lattice-data base-coords [5/4 9/8 2/1]
+                                                   :virtual-nodes false))))))
+  (testing "Adds virtual nodes and keeps automatic connections at D1"
+    (let [result (ratios->lattice-data base-coords [5/4 9/8 2/1])]
+      (is (= 3/2 (some #(when (:virtual %) (:ratio %)) (:data result))))
+      (is (every? #(= 1 (:diff (meta %))) (:edges result))))
+    (is (not-any? :virtual
+                  (:data (ratios->lattice-data base-coords [5/4 9/8 2/1]
+                                               :virtual-nodes false))))))
 
 (deftest combine-nodes-test
   (is (= {{:ratio 3/2

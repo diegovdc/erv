@@ -23,7 +23,9 @@ them. Maps may contain additional producer-specific keys.
 {:bounded-ratio   ;; NumberLike
  :bounding-period ;; NumberLike
  :ratio           ;; Ratio, optional
- :degree}         ;; integer, optional
+ :degree          ;; integer, optional
+ :label           ;; string, optional display label for visualizers
+ :lattice/config} ;; :default, :virtual, or {:color [r g b]}, optional
 #+end_src
 
 =erv.types/CPSNote= is the fuller note shape produced by =erv.cps.core/make=:

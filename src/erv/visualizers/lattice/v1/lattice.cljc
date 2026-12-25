@@ -30,6 +30,68 @@
                    ratio->node-name)
              ratio->node-name)))
 
+(def ^:private default-node-color [255 255 255])
+(def ^:private virtual-node-color [120 120 120])
+(def ^:private virtual-node-diameter 5)
+(def ^:private virtual-node-stroke-weight 1.5)
+(def ^:private dotted-line-dot-length 2)
+(def ^:private dotted-line-gap-length 3)
+
+(defn- note-labels
+  [scale]
+  (reduce (fn [labels {:keys [bounded-ratio] :as note}]
+            (let [ratio (normalize-ratio bounded-ratio)]
+              (if (contains? labels ratio)
+                labels
+                (assoc labels ratio (:label note)))))
+          {}
+          scale))
+
+(defn- note-configs
+  [scale]
+  (reduce (fn [configs {:keys [bounded-ratio] :as note}]
+            (let [ratio (normalize-ratio bounded-ratio)]
+              (if (contains? configs ratio)
+                configs
+                (assoc configs ratio (:lattice/config note)))))
+          {}
+          scale))
+
+(defn- virtual-node-style?
+  [node-data]
+  (or (:virtual node-data)
+      (= :virtual (:lattice/config node-data))))
+
+(defn- node-color
+  [node-data]
+  (let [config (:lattice/config node-data)]
+    (or (when (map? config) (:color config))
+        (if (virtual-node-style? node-data)
+          virtual-node-color
+          default-node-color))))
+
+(defn- virtual-coords
+  [data]
+  (->> data
+       (filter virtual-node-style?)
+       (map :coords)
+       (map (juxt :x :y))
+       set))
+
+(defn- dotted-line!
+  [x1 y1 x2 y2]
+  (let [dx (- x2 x1)
+        dy (- y2 y1)
+        length (Math/sqrt (+ (* dx dx) (* dy dy)))
+        step (+ dotted-line-dot-length dotted-line-gap-length)]
+    (when (pos? length)
+      (doseq [start (range 0 length step)]
+        (let [end (min length (+ start dotted-line-dot-length))
+              t1 (/ start length)
+              t2 (/ end length)]
+          (q/line (+ x1 (* dx t1)) (+ y1 (* dy t1))
+                  (+ x1 (* dx t2)) (+ y1 (* dy t2))))))))
+
 (defn- set-window-title!
   [applet title]
   #?(:clj (try
@@ -39,13 +101,17 @@
 
 (defn- node-name
   [text-type period
-   ratio->node-name
+   ratio->node-name ratio->label
    {:keys [denom-factors numer-factors ratio]
     :as _node-data}]
   (let [period (normalize-ratio period)
-        denom-factors* (str/join "*" (remove #(= period %) denom-factors))]
+        denom-factors* (str/join "*" (remove #(= period %) denom-factors))
+        override (when ratio->node-name
+                   (ratio->node-name ratio))
+        label (get ratio->label ratio)]
     (cond
-      ratio->node-name (str (ratio->node-name ratio))
+      (some? override) (str override)
+      (some? label) (str label)
       (= :factors @text-type) (str (str/join "*" (let [ns (remove #(= period %) numer-factors)]
                                                    (if (seq ns) ns [1])))
                                    (when (seq denom-factors*)
@@ -53,14 +119,19 @@
       :else (ratio->display ratio))))
 
 (defn- add-node-labels
-  [{:keys [data text-type period ratio->node-name] :as lattice-data}]
+  [{:keys [data text-type period ratio->node-name ratio->label ratio->config]
+    :as lattice-data}]
   (let [text-type* (atom text-type)]
     (assoc lattice-data
            :data
            (mapv (fn [node-data]
-                   (assoc node-data
-                          :label
-                          (node-name text-type* period ratio->node-name node-data)))
+                   (let [node-data (assoc node-data
+                                          :label
+                                          (node-name text-type* period ratio->node-name
+                                                     ratio->label node-data))
+                         config (get ratio->config (:ratio node-data))]
+                     (cond-> node-data
+                       (some? config) (assoc :lattice/config config))))
                  data))))
 
 (defn- view-geometry
@@ -78,11 +149,13 @@
 
 (defn- draw* [text-type lattice-data]
   (let [lattice-data* @lattice-data
-        {:keys [data edges min-x max-x min-y max-y period played-notes ratio->node-name]}
+        {:keys [data edges min-x max-x min-y max-y period played-notes
+                ratio->node-name ratio->label]}
         lattice-data*
         {:keys [cx cy zoom]}
         (view-geometry (q/width) (q/height) min-x max-x min-y max-y)
-        text-type* @text-type]
+        text-type* @text-type
+        virtual-coord-set (virtual-coords data)]
     (q/background 0)
     (q/translate cx cy)
     (q/scale zoom)
@@ -97,30 +170,56 @@
     (q/fill 255)
     (q/stroke-weight 0.2)
     (doseq [edge edges]
-      (let [[coords-1 coords-2] edge]
-        (q/line (:x coords-1)
-                (:y coords-1)
-                (:x coords-2)
-                (:y coords-2))))
+      (let [[coords-1 coords-2] edge
+            virtual? (or (contains? virtual-coord-set
+                                    [(:x coords-1) (:y coords-1)])
+                         (contains? virtual-coord-set
+                                    [(:x coords-2) (:y coords-2)]))]
+        (q/stroke (if virtual? virtual-node-color default-node-color))
+        (if virtual?
+          (dotted-line! (:x coords-1) (:y coords-1)
+                        (:x coords-2) (:y coords-2))
+          (q/line (:x coords-1)
+                  (:y coords-1)
+                  (:x coords-2)
+                  (:y coords-2)))))
     (q/stroke-weight 3.5)
-    (doseq [{:keys [coords ratio]} data]
-      (when-let [notes (not-empty (played-notes ratio))]
+    (doseq [{:keys [coords ratio] :as node-data} data]
+      (when (and (not (:virtual node-data))
+                 (not-empty (get played-notes ratio)))
         (doseq [{:keys [index color stroke-weight]
                  :or {color [170 0 80]
                       stroke-weight 3.5}}
-                (if (vector? notes) (rseq notes) (reverse notes))]
+                (if (vector? (get played-notes ratio))
+                  (rseq (get played-notes ratio))
+                  (reverse (get played-notes ratio)))]
           (q/stroke-weight (+ stroke-weight (* index 2)))
           (apply q/stroke color)
           (q/point (:x coords) (:y coords))))
-      (q/point (:x coords) (:y coords))
+      (if (virtual-node-style? node-data)
+        (do
+          (q/no-fill)
+          (q/stroke-weight virtual-node-stroke-weight)
+          (apply q/stroke (node-color node-data))
+          (q/ellipse (:x coords) (:y coords)
+                     virtual-node-diameter virtual-node-diameter))
+        (do
+          (q/fill (node-color node-data))
+          (q/stroke-weight 3.5)
+          (apply q/stroke (node-color node-data))
+          (q/point (:x coords) (:y coords))))
       (q/stroke-weight 3.5)
       (q/stroke 255 255))
     (q/text-size 5)
     (q/stroke-weight 0)
     #_(q/fill 255 0 0)
     (doseq [{:keys [coords] :as node-data} data]
+      (q/fill (if (virtual-node-style? node-data)
+                virtual-node-color
+                default-node-color))
       (q/text (or (:label node-data)
-                  (node-name text-type* period ratio->node-name node-data))
+                  (node-name text-type* period ratio->node-name ratio->label
+                             node-data))
               (+ (:x coords) 2) (- (:y coords) 0.4)))))
 
 (defn- draw [text-type lattice-data]
@@ -138,6 +237,7 @@
            height
            text-type
            ratio->node-name ;; a map of ratios to string, or a function
+           virtual-nodes
            custom-edges ;; a set of ratios that should also be connected, i.e. #{17/7}
            on-close
            frame-rate
@@ -146,6 +246,7 @@
          height 800
          on-close (fn [])
          text-type :ratios ;; #{:factors :ratios}
+         virtual-nodes true
          frame-rate 24
          host "lattice-canvas"}}]
   (let [ratios (->> (if scale-data
@@ -157,6 +258,8 @@
                           set)
         period (normalize-ratio (or period (-> scale-data :meta :period) 2))
         ratio->node-name (normalize-ratio-keyed-map ratio->node-name)
+        ratio->label (note-labels (or (:scale scale-data) []))
+        ratio->config (note-configs (or (:scale scale-data) []))
         coords (or coords (-> scale-data :meta :lattice/coords) base-coords)
         scl-name (-> scale-data :meta :scl/name)
         title (if scl-name
@@ -171,12 +274,16 @@
         lattice-data* (-> (ratios->lattice-data coords
                                                 ratios
                                                 {:custom-edges custom-edges
-                                                 :period period})
+                                                 :period period
+                                                 :virtual-nodes virtual-nodes})
                           (assoc :custom-edges custom-edges
                                  :period period
                                  :coords coords
                                  :played-notes {}
                                  :ratio->node-name ratio->node-name
+                                 :ratio->label ratio->label
+                                 :ratio->config ratio->config
+                                 :virtual-nodes virtual-nodes
                                  :text-type text-type)
                           add-node-labels)
         lattice-data (if existing-lattice
@@ -251,10 +358,11 @@
 (defn update-ratios!
   [lattice-atom new-ratios]
   (swap! lattice-atom
-         (fn [{:keys [custom-edges period coords] :as lattice-data}]
+         (fn [{:keys [custom-edges period coords virtual-nodes] :as lattice-data}]
            (-> (merge lattice-data
                       (ratios->lattice-data (or coords base-coords)
                                             (mapv normalize-ratio new-ratios)
                                             {:custom-edges custom-edges
-                                             :period period}))
+                                             :period period
+                                             :virtual-nodes virtual-nodes}))
                add-node-labels))))

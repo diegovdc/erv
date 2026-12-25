@@ -83,6 +83,86 @@
            (swap! (var-get #'lattice/lattices) dissoc id))))))
 
 #?(:clj
+   (deftest draw-lattice-note-labels-test
+     (let [id ::draw-lattice-note-labels-test]
+       (try
+         (with-redefs [q/sketch (fn [& _] ::fake-applet)]
+           (let [data-atom
+                 (lattice/draw-lattice
+                  {:id id
+                   :scale-data
+                   {:scale [{:bounded-ratio 3/2 :bounding-period 2
+                             :label "fifth"}
+                            {:bounded-ratio 5/4 :bounding-period 2
+                             :label "third"}]}
+                   :text-type :factors
+                   :ratio->node-name {3/2 "V"}})]
+             (is (some #(and (= 3/2 (:ratio %))
+                             (= "V" (:label %)))
+                       (:data @data-atom)))
+             (is (some #(and (= 5/4 (:ratio %))
+                             (= "third" (:label %)))
+                       (:data @data-atom)))))
+         (finally
+           (swap! (var-get #'lattice/lattices) dissoc id))))))
+
+#?(:clj
+   (deftest draw-lattice-config-test
+     (let [id ::draw-lattice-config-test]
+       (try
+         (with-redefs [q/sketch (fn [& _] ::fake-applet)]
+           (let [data-atom
+                 (lattice/draw-lattice
+                  {:id id
+                   :scale-data
+                   {:scale [{:bounded-ratio 3/2 :bounding-period 2
+                             :lattice/config {:color [1 2 3]}}
+                            {:bounded-ratio 5/4 :bounding-period 2
+                             :lattice/config :virtual}]}})]
+             (is (= {:color [1 2 3]}
+                    (:lattice/config
+                     (some #(when (= 3/2 (:ratio %)) %)
+                           (:data @data-atom)))))
+             (is (= :virtual
+                    (:lattice/config
+                     (some #(when (= 5/4 (:ratio %)) %)
+                           (:data @data-atom)))))))
+         (finally
+           (swap! (var-get #'lattice/lattices) dissoc id))))))
+
+#?(:clj
+   (deftest draw-lattice-virtual-nodes-test
+     (let [id ::draw-lattice-virtual-nodes-test
+           scale-data {:scale [{:bounded-ratio 5/4 :bounding-period 2}
+                               {:bounded-ratio 9/8 :bounding-period 2}
+                               {:bounded-ratio 2/1 :bounding-period 2}]}]
+       (try
+         (with-redefs [q/sketch (fn [& _] ::fake-applet)]
+           (let [data-atom (lattice/draw-lattice
+                            {:id id
+                             :scale-data scale-data})]
+             (is (some #(and (= 3/2 (:ratio %)) (:virtual %))
+                       (:data @data-atom))))
+           (let [data-atom (lattice/draw-lattice
+                            {:id id
+                             :scale-data scale-data
+                             :virtual-nodes nil})]
+             (is (not-any? :virtual (:data @data-atom)))))
+         (finally
+           (swap! (var-get #'lattice/lattices) dissoc id))))))
+
+#?(:clj
+   (deftest node-style-test
+     (is (#'lattice/virtual-node-style? {:virtual true}))
+     (is (#'lattice/virtual-node-style? {:lattice/config :virtual}))
+     (is (= [120 120 120] (#'lattice/node-color {:virtual true})))
+     (is (= [1 2 3]
+            (#'lattice/node-color {:lattice/config {:color [1 2 3]}})))
+     (is (= #{[0 0]}
+            (#'lattice/virtual-coords
+             [{:coords {:x 0 :y 0} :lattice/config :virtual}])))))
+
+#?(:clj
    (deftest close-lattice-test
      (let [id ::close-lattice-test
            close-count (atom 0)

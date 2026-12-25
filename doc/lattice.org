@@ -67,6 +67,50 @@ preserves the ratio string in both Clojure and ClojureScript:
   :ratio->node-name (fn [ratio] (exact/exact->string ratio))})
 #+end_src
 
+Scale notes may also include an optional =:label= string. The lattice uses it
+for that node's label when =:ratio->node-name= does not supply a label.
+=:ratio->node-name= therefore takes precedence over note labels, and
+=:text-type= formatting is used only when neither is present.
+
+* Virtual nodes
+
+By default, =:virtual-nodes= is true. The lattice first attempts the normal
+single-factor (D1) connections. For an orphan note, it finds the nearest
+nodes and inserts the missing intermediate ratios as virtual nodes so the
+automatic connections can be made as D1 edges instead. Virtual nodes are
+treated as part of the node set for the rest of the graph construction, so
+other notes may connect to them as if they were real notes.
+
+Virtual nodes are marked with =:virtual true= in =:data=. They are drawn as
+subdued grey outlined circles, their labels are subdued grey, and connections
+touching them use subdued grey dotted lines. Played-note highlights remain
+unchanged and are not applied to generated virtual nodes.
+
+Set =:virtual-nodes= to =nil= or =false= to disable automatic virtual nodes and
+keep the older nearest-node fallback behavior.
+
+* Node styling
+
+A note may include an optional =:lattice/config=. The accepted values are:
+
+- =:default= — normal white point.
+- =:virtual= — virtual-style subdued grey outlined circle; its labels and
+  incident connections also use the virtual style.
+- ={:color [r g b]}= — color the point.
+
+#+begin_src clojure :results output silent
+(def styled-scale
+  {:scale [{:bounded-ratio 1 :bounding-period 2}
+           {:bounded-ratio 5/4 :bounding-period 2
+            :lattice/config {:color [255 120 80]}}
+           {:bounded-ratio 3/2 :bounding-period 2
+            :lattice/config :virtual}]})
+
+(lattice/draw-lattice
+ {:id :styled
+  :scale-data styled-scale})
+#+end_src
+
 ** Options for =draw-lattice=
 
 - =:id= — registry key for creating or reusing a lattice canvas
@@ -80,6 +124,8 @@ preserves the ratio string in both Clojure and ClojureScript:
 - =:width=, =:height= — initial canvas size
 - =:text-type= — =:ratios= (default) or =:factors=
 - =:ratio->node-name= — optional map or function for custom node labels
+- =:virtual-nodes= — whether to add automatic virtual nodes; default =true=,
+  use =nil= or =false= to disable
 - =:custom-edges= — set of ratios to connect in addition to single-factor
   edges; defaults to =:lattice/custom-edges= metadata or =#{}=
 - =:frame-rate= — draw rate, default 24
@@ -136,8 +182,9 @@ existing lattice canvas and highlight state:
 
 =update-ratios!= recomputes the lattice with the current coordinate map and the
 current =:custom-edges= and =:period=, and preserves =:played-notes=,
-=:ratio->node-name=, and =:text-type=. Creating a new =draw-lattice= for the
-same =:id= instead replaces the state and clears played notes.
+=:ratio->node-name=, =:ratio->label=, =:ratio->config=, =:virtual-nodes=, and
+=:text-type=. Creating a new =draw-lattice= for the same =:id= instead replaces
+the state and clears played notes.
 
 * Closing the lattice
 

@@ -10,6 +10,10 @@
 (def ^:private ratio-label-offset 20)
 (def ^:private cents-label-offset 24)
 (def ^:private reference-radius 240)
+(def ^:private virtual-line-color [120 120 120])
+(def ^:private virtual-line-stroke-weight 1.5)
+(def ^:private virtual-line-dash-length 8)
+(def ^:private virtual-line-gap-length 6)
 
 (defn- setup [frame-rate]
   (q/frame-rate frame-rate))
@@ -38,6 +42,13 @@
   (q/text text 0 0)
   (q/pop-matrix))
 
+(defn- dashed-line!
+  [length]
+  (let [step (+ virtual-line-dash-length virtual-line-gap-length)]
+    (doseq [start (range 0 length step)]
+      (q/line start 0
+              (min length (+ start virtual-line-dash-length)) 0))))
+
 (defn- wheel-geometry
   [width height]
   (let [diam (* 0.8 (min width height))
@@ -52,7 +63,7 @@
   [state]
   (let [{:keys [scale+added-notes arcs max-arcs analyze-cs? note-angles
                 note-labels interval-labels interval-angles played-notes
-                label-size]}
+                label-size virtual-line-angles]}
         @state
         {:keys [cx cy diam radius scale]}
         (wheel-geometry (q/width) (q/height))
@@ -69,7 +80,16 @@
     (q/stroke-weight 4)
     (q/stroke 0 100 0 170)
 
+    (q/stroke virtual-line-color)
+    (q/stroke-weight virtual-line-stroke-weight)
+    (doseq [angle virtual-line-angles]
+      (q/push-matrix)
+      (q/rotate angle)
+      (dashed-line! radius)
+      (q/pop-matrix))
+
     (q/stroke 255)
+    (q/stroke-weight 4)
     (doseq [[angle {:keys [color]}] (map vector note-angles scale+added-notes)]
       (q/push-matrix)
       (q/rotate angle)
@@ -139,6 +159,9 @@
     :ratios      vector of ratios, converted with `ratios->scale`
     :period      period override; defaults to metadata or 2
     :added-notes vector of note maps, usually with :bounded-ratio and :color
+    :virtual-lines vector of scale-like note maps (:bounded-ratio and
+                 :bounding-period), drawn as dashed guide lines; they do not
+                 participate in labels, intervals, arcs, or highlighting
     :analyze-cs? when true, compute and draw non-constant-structure arcs
     :text-type   :ratios (default) or :cents for the note-line labels
     :label-size  size for note-line and interval labels (default 16)

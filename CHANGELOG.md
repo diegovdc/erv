@@ -65,5 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed `erv.utils.scale/scale-intervals` to handle exact ratios with native periods and native-ratio scales.
 - SCL export now preserves fractions up to the numerator/denominator limit in both Clojure and ClojureScript, and converts larger ratios to cents.
 - SCL cents output now always includes a decimal point in ClojureScript, and the implicit 1/1 is correctly replaced by the period for mixed exact/native scales.
+- Added an optional `:label` string to scale notes for custom visualizer labels.
+- Added optional lattice virtual nodes with `:virtual-nodes` (default true), and per-note lattice node styling via `:lattice/config`.
+- Added optional pitch-wheel virtual guide lines via `:virtual-lines`, drawn as dashed lines without affecting intervals, arcs, or highlighting.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

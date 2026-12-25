@@ -352,6 +352,51 @@ Using =centaura-data= from above:
   :ratio->node-name ratio->pitch-name})
 #+end_src
 
+Scale notes may also include an optional =:label= string. The lattice uses it
+for that node's label when =:ratio->node-name= does not supply a label.
+=:ratio->node-name= therefore takes precedence over note labels, and
+=:text-type= formatting is used only when neither is present.
+
+**** Virtual nodes
+
+By default, =:virtual-nodes= is true. When an orphan note would otherwise be
+connected to another note at a factor difference greater than one, the lattice
+inserts the missing intermediate ratios as virtual nodes so automatic
+connections stay at a single-factor difference. Virtual nodes are drawn as
+subdued grey outlined circles and their connections use subdued grey dotted
+lines. Their labels are subdued too. Highlighting remains unaffected and is
+not applied to generated virtual nodes.
+
+Pass =:virtual-nodes nil= to disable this and keep the older nearest-node
+fallback behavior:
+
+#+begin_src clojure :results output silent
+(lattice/draw-lattice
+ {:id            :demo
+  :scale-data    centaura-data
+  :virtual-nodes nil})
+#+end_src
+
+**** Node colors
+
+Notes may include an optional =:lattice/config=. =:default= uses the normal
+white point, =:virtual= uses the virtual-style grey outlined circle, and a map
+such as ={:color [255 120 80]}= colors the point. A note configured as
+=:virtual= also uses dotted grey connections.
+
+#+begin_src clojure :results output silent
+(def styled-scale
+  {:scale [{:bounded-ratio 1 :bounding-period 2}
+           {:bounded-ratio 5/4 :bounding-period 2
+            :lattice/config {:color [255 120 80]}}
+           {:bounded-ratio 3/2 :bounding-period 2
+            :lattice/config :virtual}]})
+
+(lattice/draw-lattice
+ {:id :styled
+  :scale-data styled-scale})
+#+end_src
+
 **** Custom coordinates
 
 Swap the coordinates of primes 5 and 7 in Centaura with =swap-coords=:
@@ -516,6 +561,36 @@ scale steps.
 Use =:text-type :cents= to show cumulative cents instead of ratios on the note
 lines. =:label-size= sets the size of both the note and interval labels; the
 default is 16.
+
+Any note may include an optional =:label= string. When present, it is used for
+that note's line label, overriding =:text-type= and the period-reduced ratio
+display. This also applies to =:added-notes=.
+
+#+begin_src clojure :results output silent
+(def labelled-scale
+  {:scale (mapv (fn [note label]
+                  (assoc note :label label))
+                (ratios->scale [1 5/4 3/2])
+                ["root" "M3" "P5"])})
+
+(pitch-wheel/draw!
+ {:id :my-pw-labels
+  :scale-data labelled-scale})
+#+end_src
+
+The same note labels are also used by =draw-lattice=.
+
+Virtual guide lines can be added with =:virtual-lines=. They use the same
+note shape as a scale, requiring =:bounded-ratio= and =:bounding-period=.
+They are drawn as subdued grey dashed radial lines and do not affect labels,
+intervals, arcs, or highlighting.
+
+#+begin_src clojure :results output silent
+(pitch-wheel/draw!
+ {:id            :my-pw-virtual
+  :scale-data    cps-scale
+  :virtual-lines (ratios->scale [1 7/5 3/2])})
+#+end_src
 
 The draw rate defaults to 24 FPS. Pass =:frame-rate= to override it.
 

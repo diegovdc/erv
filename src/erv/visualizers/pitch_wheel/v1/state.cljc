@@ -80,6 +80,12 @@
   #?(:clj (format "%.2f" cents)
      :cljs (.toFixed cents 2)))
 
+(defn- note-label
+  [note fallback]
+  (if (contains? note :label)
+    (:label note)
+    fallback))
+
 (defn- interval-cents
   [note-cents period]
   (if (seq note-cents)
@@ -104,8 +110,9 @@
 
 (defn make-state
   [{:keys [scale-data ratios period added-notes analyze-cs? text-type
-           label-size]
+           label-size virtual-lines]
     :or {added-notes []
+         virtual-lines []
          label-size 16}}]
   (let [period (or period (-> scale-data :meta :period) 2)
         scale (if scale-data
@@ -117,6 +124,8 @@
                           scale+added-notes*)
         note-cents (mapv #(convo/ratio->cents (:bounded-ratio %))
                          scale+added-notes*)
+        virtual-line-angles (mapv #(ratio->radians (:bounded-ratio %) period)
+                                  virtual-lines)
         interval-cents* (interval-cents note-cents period)
         arcs (when analyze-cs?
                (let [analysis (-> (analyze scale+added-notes*) :non-cs-intervals)]
@@ -125,12 +134,19 @@
      :period period
      :added-notes added-notes
      :scale+added-notes scale+added-notes*
+     :virtual-lines virtual-lines
+     :virtual-line-angles virtual-line-angles
      :note-angles note-angles
      :note-cents note-cents
-     :note-labels (if (= text-type :cents)
-                    (mapv cents->label note-cents)
-                    (mapv #(ratio->display (period-reduce period (:bounded-ratio %)))
-                          scale+added-notes*))
+     :note-labels
+     (mapv (fn [note cents]
+             (note-label note
+                         (if (= text-type :cents)
+                           (cents->label cents)
+                           (ratio->display
+                            (period-reduce period (:bounded-ratio note))))))
+           scale+added-notes*
+           note-cents)
      :text-type text-type
      :label-size label-size
      :interval-cents interval-cents*

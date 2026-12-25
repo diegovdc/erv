@@ -90,6 +90,25 @@ Use =:text-type :cents= to label the note lines with cumulative cents instead
 of ratios. Both the note and interval labels use =:label-size=, which defaults
 to 16.
 
+Any note may include an optional =:label= string. When present, that value is
+used for the note's line label, overriding =:text-type= and the period-reduced
+ratio display. This also applies to =:added-notes=.
+
+* Virtual lines
+
+Pass =:virtual-lines= to add guide lines that are not part of the scale
+calculation. Each entry uses the scale-note shape, with =:bounded-ratio= and
+=:bounding-period=. Virtual lines are drawn as subdued grey dashed radial
+lines. They are not included in labels, interval calculations, non-CS arc
+analysis, or highlighting.
+
+#+begin_src clojure :results output silent
+(pitch-wheel/draw!
+ {:id            :my-pw-virtual
+  :scale-data    cps-scale
+  :virtual-lines (ratios->scale [1 7/5 3/2])})
+#+end_src
+
 The wheel geometry is derived from the current canvas size, so it stays
 centered and circular when the window is resized.
 
@@ -131,6 +150,8 @@ overridden. Calling =draw!= without an =:id= creates a new sketch.
 - =:ratios= — a vector of ratios, converted with =ratios->scale=
 - =:period= — period override; defaults to =:meta :period= or 2
 - =:added-notes= — vector of note maps added to the base scale
+- =:virtual-lines= — vector of scale-like note maps drawn as dashed guide
+  lines; defaults to none
 - =:analyze-cs?= — when true, compute and draw non-constant-structure arcs
 - =:text-type= — =:ratios= (default) or =:cents= for the note-line labels
 - =:label-size= — size for note-line and interval labels; default 16
@@ -150,7 +171,8 @@ same =:id= resets that atom and returns the same atom. The =:scale+added-notes=
 entry contains the merged scale used by the wheel. The state also keeps =:note-labels=,
 =:note-cents=, =:text-type=, =:label-size=, =:interval-labels=,
 =:interval-cents=, =:interval-angles=, =:played-notes=, =:analyze-cs?=,
-=:period=, =:arcs=, and =:total-arcs=.
+=:period=, =:arcs=, =:total-arcs=, =:virtual-lines=, and
+=:virtual-line-angles=.
 
 Reusing an =:id= in =draw!= updates the existing sketch rather than creating a
 new canvas.

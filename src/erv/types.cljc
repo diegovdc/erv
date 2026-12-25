@@ -31,6 +31,18 @@
   "An exact ratio/integer or a native floating-point number."
   [:or Ratio :double])
 
+(def Color
+  "An RGB color vector used by visualizers."
+  [:tuple :int :int :int])
+
+(def LatticeConfig
+  "Node visual configuration for the lattice visualizer."
+  [:or
+   [:= :default]
+   [:= :virtual]
+   [:map
+    [:color {:optional true} Color]]])
+
 (def MeruBaseData
   "Common fields returned by the Meru convergence helpers."
   [:map
@@ -105,12 +117,14 @@
 
   `:bounded-ratio` and `:bounding-period` are the fields required by the scale
   and SCL helpers. `:ratio` and `:degree` are emitted by many producers but not
-  all of them."
+  all of them. `:label` is an optional preferred display string for visualizers."
   [:map
    [:bounded-ratio NumberLike]
    [:bounding-period NumberLike]
    [:ratio {:optional true} Ratio]
-   [:degree {:optional true} :int]])
+   [:degree {:optional true} :int]
+   [:label {:optional true} :string]
+   [:lattice/config {:optional true} LatticeConfig]])
 
 (def CPSNote
   "A note produced by `erv.cps.core/make`."
@@ -120,7 +134,9 @@
    [:bounding-period NumberLike]
    [:degree :int]
    [:set [:set Intish]]
-   [:archi-set [:set :keyword]]])
+   [:archi-set [:set :keyword]]
+   [:label {:optional true} :string]
+   [:lattice/config {:optional true} LatticeConfig]])
 
 (def ScaleData
   "A scale-data map with metadata and a sequence of notes."

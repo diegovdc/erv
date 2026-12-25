@@ -165,6 +165,139 @@
        first
        boolean))
 
+(defn- node-distance
+  [period point-data1 point-data2]
+  (let [num-diff (get-point-data-difference period point-data1 point-data2
+                                            :numer-factors)
+        denom-diff (get-point-data-difference period point-data1 point-data2
+                                              :denom-factors)]
+    (clojure.core/+ (reduce clojure.core/+ 0 (vals num-diff))
+                    (reduce clojure.core/+ 0 (vals denom-diff)))))
+
+(defn- connected-at-d1?
+  [period custom-edges point-data1 point-data2]
+  (or (<= (node-distance period point-data1 point-data2) 1)
+      (custom-connection? period point-data1 point-data2 custom-edges)))
+
+(defn- node-orphan?
+  [nodes period custom-edges ratio node]
+  (not (some (fn [[other-ratio other-node]]
+               (and (not= ratio other-ratio)
+                    (connected-at-d1? period custom-edges node other-node)))
+             nodes)))
+
+(defn- first-orphan
+  [nodes period custom-edges]
+  (->> nodes
+       (sort-by (comp exact.utils/->native key))
+       (some (fn [[ratio node]]
+               (when (node-orphan? nodes period custom-edges ratio node)
+                 [ratio node])))))
+
+(defn- nearest-nodes
+  [nodes period ratio node]
+  (let [distances (->> nodes
+                       (keep (fn [[other-ratio other-node]]
+                               (when (not= ratio other-ratio)
+                                 [other-node
+                                  (node-distance period node other-node)])))
+                       vec)
+        min-distance (when (seq distances)
+                       (apply min (map second distances)))]
+    (if min-distance
+      (->> distances
+           (filter (fn [[_ distance]] (= distance min-distance)))
+           (mapv first))
+      [])))
+
+(defn- update-signature
+  [signature factor delta]
+  (let [count* (clojure.core/+ (get signature factor 0) delta)]
+    (if (zero? count*)
+      (dissoc signature factor)
+      (assoc signature factor count*))))
+
+(defn- effective-factors
+  [period node]
+  (let [period-factor (exact.utils/->native period)
+        add-factor (fn [signature factor delta]
+                     (let [factor (exact.utils/->native factor)]
+                       (if (= factor period-factor)
+                         signature
+                         (update-signature signature factor delta))))]
+    (reduce (fn [signature factor]
+              (add-factor signature factor -1))
+            (reduce (fn [signature factor]
+                      (add-factor signature factor 1))
+                    {}
+                    (:numer-factors node))
+            (:denom-factors node))))
+
+(defn- signature->ratio
+  [period signature]
+  (let [product (fn [factors]
+                  (reduce clojure.core/* 1 factors))
+        numerator (product
+                   (mapcat (fn [[prime exponent]]
+                             (when (pos? exponent) (repeat exponent prime)))
+                           signature))
+        denominator (product
+                     (mapcat (fn [[prime exponent]]
+                               (when (neg? exponent)
+                                 (repeat (- exponent) prime)))
+                             signature))
+        ratio (exact.utils/parse-ratio (str numerator "/" denominator))]
+    (period-reduce period ratio)))
+
+(defn- signature-path
+  [from-signature to-signature]
+  (let [primes (->> (concat (keys from-signature) (keys to-signature))
+                    distinct
+                    sort)]
+    (reduce (fn [path prime]
+              (let [target (get to-signature prime 0)]
+                (loop [path path
+                       current (get (peek path) prime 0)]
+                  (if (= current target)
+                    path
+                    (let [delta (if (< current target) 1 -1)
+                          next-signature (update-signature (peek path) prime delta)]
+                      (recur (conj path next-signature)
+                             (clojure.core/+ current delta)))))))
+            [from-signature]
+            primes)))
+
+(defn- add-virtual-path
+  [nodes base-coords period from-node to-node]
+  (let [path (signature-path (effective-factors period from-node)
+                             (effective-factors period to-node))]
+    (reduce (fn [nodes intermediate-ratio]
+              (if (contains? nodes intermediate-ratio)
+                nodes
+                (let [node-data (get (ratio->lattice-point intermediate-ratio base-coords)
+                                     intermediate-ratio)]
+                  (assoc nodes intermediate-ratio
+                         (assoc node-data :virtual true)))))
+            nodes
+            (->> path
+                 rest
+                 butlast
+                 (map #(signature->ratio period %))))))
+
+(defn- add-virtual-nodes
+  [period custom-edges base-coords nodes]
+  (loop [nodes nodes]
+    (if-let [[ratio node] (first-orphan nodes period custom-edges)]
+      (let [targets (nearest-nodes nodes period ratio node)
+            nodes* (reduce (fn [nodes target]
+                             (add-virtual-path nodes base-coords period node target))
+                           nodes
+                           targets)]
+        (if (> (count nodes*) (count nodes))
+          (recur nodes*)
+          nodes))
+      nodes)))
+
 (defn connect-nodes
   [period combined-nodes
    & {:keys [custom-edges]
@@ -197,11 +330,14 @@
   "Build lattice data for a sequence of ratios.
 
   Ratios may be exact values or ratio strings. Native non-integer numbers
-  cannot be decomposed into integer prime factors."
+  cannot be decomposed into integer prime factors. When `:virtual-nodes` is
+  true (the default), virtual nodes are inserted so automatic connections can
+  be made at a single-factor difference."
   ([base-coords ratios
-    & {:keys [custom-edges period]
+    & {:keys [custom-edges period virtual-nodes]
        :or {custom-edges #{}
-            period 2}}]
+            period 2
+            virtual-nodes true}}]
    (let [period (exact.utils/->exact period)
          custom-edges (->> custom-edges
                            (map #(if (string? %)
@@ -210,7 +346,10 @@
                            set)
          coords-data-map (->> ratios
                               (map #(ratio->lattice-point % base-coords))
-                              (into {}))
+                              (into {})
+                              (#(if virtual-nodes
+                                  (add-virtual-nodes period custom-edges base-coords %)
+                                  %)))
          coords-data (vals coords-data-map)
          coords (->> coords-data
                      (map :coords))

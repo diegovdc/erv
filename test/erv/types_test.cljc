@@ -39,7 +39,11 @@
     (valid? types/ScaleData data)))
 
 (deftest note-types-test
-  (valid? types/Note (first (ratios/ratios->scale 2 [(r 1 1) (r 3 2)]))))
+  (let [note (first (ratios/ratios->scale 2 [(r 1 1) (r 3 2)]))]
+    (valid? types/Note note)
+    (valid? types/Note (assoc note :label "P5"))
+    (valid? types/Note (assoc note :lattice/config :virtual))
+    (valid? types/Note (assoc note :lattice/config {:color [1 2 3]}))))
 
 (deftest scale-data-types-test
   (let [parent-scale (ratios/ratios->scale 2 [(r 1 1) (r 5 4) (r 3 2) (r 15 8)])
