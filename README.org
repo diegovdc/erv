@@ -323,7 +323,8 @@ Draw a 2D ratio lattice and highlight nodes as notes play.
 #+end_src
 
 The lattice refits to the live canvas size when the window is resized, fitting
-both node positions and label extents so labels stay inside the canvas.
+node marker extents, node positions, and label extents so content stays inside
+the canvas.
 
 Layout padding is a fixed distance in screen pixels, defaulting to 8. Set
 =:view-padding= when calling =draw-lattice=, or change it while running with

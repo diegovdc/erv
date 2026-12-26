@@ -33,9 +33,13 @@
 (def ^:private default-node-color [255 255 255])
 (def ^:private virtual-node-color [120 120 120])
 (def ^:private edge-stroke-weight 0.2)
+(def ^:private node-stroke-weight 3.5)
 (def ^:private default-view-padding 8)
 (def ^:private virtual-node-diameter 5)
 (def ^:private virtual-node-stroke-weight edge-stroke-weight)
+(def ^:private node-radius (/ node-stroke-weight 2))
+(def ^:private virtual-node-radius (+ (/ virtual-node-diameter 2)
+                                      (/ virtual-node-stroke-weight 2)))
 (def ^:private normal-label-size 5)
 (def ^:private virtual-label-size 4)
 (def ^:private dotted-line-dot-length 2)
@@ -96,6 +100,12 @@
   (if (virtual-node-style? node-data)
     virtual-label-size
     normal-label-size))
+
+(defn- node-marker-radius
+  [node-data]
+  (if (virtual-node-style? node-data)
+    virtual-node-radius
+    node-radius))
 
 (defn- dotted-line!
   [x1 y1 x2 y2]
@@ -173,14 +183,20 @@
 (defn- extend-bounds
   [{:keys [min-x max-x min-y max-y] :as bounds} data label-widths]
   (reduce (fn [{:keys [min-x max-x min-y max-y] :as bounds} node-data]
-            (if-let [width (get label-widths (:ratio node-data))]
-              (let [x (get-in node-data [:coords :x])
-                    y (get-in node-data [:coords :y])
-                    size (node-label-size node-data)]
-                (assoc bounds
-                       :max-x (max max-x (+ x 2 width))
-                       :min-y (min min-y (- y 0.4 size))))
-              bounds))
+            (let [x (get-in node-data [:coords :x])
+                  y (get-in node-data [:coords :y])
+                  radius (node-marker-radius node-data)
+                  bounds (assoc bounds
+                                :min-x (min min-x (- x radius))
+                                :max-x (max max-x (+ x radius))
+                                :min-y (min min-y (- y radius))
+                                :max-y (max max-y (+ y radius)))]
+              (if-let [width (get label-widths (:ratio node-data))]
+                (let [size (node-label-size node-data)]
+                  (assoc bounds
+                         :max-x (max (:max-x bounds) (+ x 2 width))
+                         :min-y (min (:min-y bounds) (- y 0.4 size))))
+                bounds)))
           bounds
           data))
 
@@ -245,7 +261,7 @@
                   (:y coords-1)
                   (:x coords-2)
                   (:y coords-2)))))
-    (q/stroke-weight 3.5)
+    (q/stroke-weight node-stroke-weight)
     (doseq [{:keys [coords] :as node-data} data]
       (if (virtual-node-style? node-data)
         (do
@@ -256,10 +272,10 @@
                      virtual-node-diameter virtual-node-diameter))
         (do
           (q/fill (node-color node-data))
-          (q/stroke-weight 3.5)
+          (q/stroke-weight node-stroke-weight)
           (apply q/stroke (node-color node-data))
           (q/point (:x coords) (:y coords))))
-      (q/stroke-weight 3.5)
+      (q/stroke-weight node-stroke-weight)
       (q/stroke 255 255))
     (doseq [{:keys [coords ratio] :as node-data} data]
       (when (and (not (:virtual node-data))
@@ -273,7 +289,7 @@
           (q/stroke-weight (+ stroke-weight (* index 2)))
           (apply q/stroke color)
           (q/point (:x coords) (:y coords)))))
-    (q/stroke-weight 3.5)
+    (q/stroke-weight node-stroke-weight)
     (q/stroke 255 255)
     (q/stroke-weight 0)
     #_(q/fill 255 0 0)

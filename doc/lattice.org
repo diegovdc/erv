@@ -145,8 +145,9 @@ The title is derived from the scale metadata: if =:scl/name= is present, the
 title is =\"<name> (<id>)\"=; otherwise it is =\"(<id>)\"=.
 
 The lattice centers and fits itself using the current canvas size when the
-window is resized. The fit includes node positions and the space occupied by
-labels, so labels stay visible instead of overflowing the right or top edge.
+window is resized. The fit includes node positions, node marker radii, and the
+space occupied by labels, so markers and labels stay visible instead of
+clipping at the canvas edges.
 The fit uses a fixed screen-pixel padding on each side. Change it with
 =:view-padding= when calling =draw-lattice=, or while running with
 =set-view-padding!=. Passing =nil= restores the default of 8 pixels.

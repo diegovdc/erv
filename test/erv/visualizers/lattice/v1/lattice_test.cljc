@@ -74,9 +74,24 @@
                  {:ratio 1 :coords {:x 0 :y -80} :label "root"}]
            extended (#'lattice/extend-bounds bounds data {3/2 14 1 4})]
        (is (= 96 (:max-x extended)))
-       (is (= 0 (:min-x extended)))
-       (is (= 0 (:max-y extended)))
+       (is (close? -1.75 (:min-x extended)))
+       (is (close? 1.75 (:max-y extended)))
        (is (close? -85.4 (:min-y extended))))))
+
+#?(:clj
+   (deftest extend-bounds-full-scale-test
+     (let [ratios [1 8/7 6/5 48/35 8/5 12/7]
+           result (lattice-core/ratios->lattice-data
+                   lattice-core/base-coords ratios)
+           data (:data result)
+           label-widths (into {} (map (fn [node] [(:ratio node) 10]) data))
+           bounds (#'lattice/extend-bounds
+                   (select-keys result [:min-x :max-x :min-y :max-y])
+                   data label-widths)]
+       (is (close? -14.75 (:min-x bounds)))
+       (is (close? 52 (:max-x bounds)))
+       (is (close? -5.4 (:min-y bounds)))
+       (is (close? 52.75 (:max-y bounds))))))
 
 #?(:clj
    (deftest node-label-widths-test
