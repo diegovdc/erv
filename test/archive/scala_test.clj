@@ -2,13 +2,11 @@
   (:require
    [archive.scala :as scala]
    [clojure.test :refer [deftest is testing]]
-   [erv.utils.conversions :as conv]
-   [erv.utils.exact :as exact]))
+   [erv.utils.conversions :as conv]))
 
 (defn- r
   [numerator denominator]
-  #?(:clj (/ numerator denominator)
-     :cljs (exact/parse-ratio (str numerator "/" denominator))))
+  (/ numerator denominator))
 
 (def sample-scl
   "! sample.scl
@@ -47,13 +45,21 @@ Labels
            (scala/get-scale sample-scl)))))
 
 (deftest parse-file-test
-  (is (= {:meta {:scale :scala-archive
+  (is (= {:meta {:id "e86257596f0024ecd88b8daac90981bf223c36990ee3c85daf23a6756d777321"
+                 :scale :scala-archive
                  :source scala/source
                  :size 3
                  :filename "sample.scl"
-                 :description "Sample scale"}
+                 :description "Sample scale"
+                 :content sample-scl}
           :scale (scala/get-scale sample-scl)}
          (scala/parse-file sample-scl))))
+
+(deftest sha-256-test
+  (is (= "e86257596f0024ecd88b8daac90981bf223c36990ee3c85daf23a6756d777321"
+         (scala/sha-256 sample-scl)))
+  (is (= "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+         (scala/sha-256 ""))))
 
 (deftest keyword->camel-test
   (is (= "scaleName" (scala/keyword->camel :scale-name))))

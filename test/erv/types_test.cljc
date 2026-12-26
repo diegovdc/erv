@@ -12,7 +12,7 @@
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :as ratios]
    [erv.utils.scale :as scale]
-   [archive.scala :as scala]
+   #?(:clj [archive.scala :as scala])
    [malli.core :as m]))
 
 (defn- valid?
@@ -110,15 +110,16 @@ Sample scale
  3/2
  2/1")
 
-(deftest archive-scale-data-types-test
-  (testing "get-scale note shape"
-    (let [scale (scala/get-scale sample-scl)]
-      (is (seq scale))
-      (valid? types/Note (first scale))))
-  (testing "parse-file scale data"
-    (valid? types/ScaleData (scala/parse-file sample-scl)))
-  (testing "parse-files scale data"
-    (with-redefs [scala/get-scl-files (constantly [sample-scl])]
-      (let [scales (scala/parse-files)]
-        (is (= 1 (count scales)))
-        (valid? types/ScaleData (first scales))))))
+#?(:clj
+   (deftest archive-scale-data-types-test
+     (testing "get-scale note shape"
+       (let [scale (scala/get-scale sample-scl)]
+         (is (seq scale))
+         (valid? types/Note (first scale))))
+     (testing "parse-file scale data"
+       (valid? types/ScaleData (scala/parse-file sample-scl)))
+     (testing "parse-files scale data"
+       (with-redefs [scala/get-scl-files (constantly [sample-scl])]
+         (let [scales (scala/parse-files)]
+           (is (= 1 (count scales)))
+           (valid? types/ScaleData (first scales)))))))

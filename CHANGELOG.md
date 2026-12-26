@@ -68,7 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an optional `:label` string to scale notes for custom visualizer labels.
 - Added optional lattice virtual nodes with `:virtual-nodes` (default true), and per-note lattice node styling via `:lattice/config`.
 - Added optional pitch-wheel virtual guide lines via `:virtual-lines`, drawn as dashed lines without affecting intervals, arcs, or highlighting.
-- Made `archive.scala` SCL parsing compatible with ClojureScript and added cross-platform tests.
+- Made `archive.scala` JVM-only (`.clj`), with parsed archive entries now including a SHA-256 `:id` and raw `:content`.
 - Moved SCL parsing helpers into `erv.scale.scl`, including `parse-scl`, with `archive.scala` delegating to them.
 - Thinned lattice virtual node outlines, reduced virtual label size, and added `:virtual-node-labels` to hide virtual labels.
 - Lattice layout now includes label extents when fitting and centering, uses fixed screen-pixel padding (default 8, configurable with `:view-padding` and `set-view-padding!`), and prevents right-edge label clipping.
