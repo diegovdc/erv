@@ -25,8 +25,10 @@
 
 (defn- draw-sector
   ([cx cy inner-r outer-r start-angle end-angle color]
-   (draw-sector cx cy inner-r outer-r start-angle end-angle color nil))
+   (draw-sector cx cy inner-r outer-r start-angle end-angle color nil nil))
   ([cx cy inner-r outer-r start-angle end-angle color border-color]
+   (draw-sector cx cy inner-r outer-r start-angle end-angle color border-color nil))
+  ([cx cy inner-r outer-r start-angle end-angle color border-color line-width]
    (let [end-adjusted (if (< end-angle start-angle)
                         (+ end-angle (* 2 Math/PI))
                         end-angle)
@@ -34,7 +36,7 @@
      (q/push-style)
      (apply q/fill color)
      (apply q/stroke (or border-color default-line-color))
-     (q/stroke-weight 0.5)
+     (q/stroke-weight (or line-width 0.5))
      (q/begin-shape)
      (q/vertex (+ cx (* inner-r (q/cos start-angle)))
                (+ cy (* inner-r (q/sin start-angle))))
@@ -53,14 +55,21 @@
 
 (defn- draw-segment-lines
   ([cx cy inner-r outer-r interval-data]
-   (draw-segment-lines cx cy inner-r outer-r interval-data nil))
+   (draw-segment-lines cx cy inner-r outer-r interval-data nil nil))
   ([cx cy inner-r outer-r
     {:keys [start-angle end-angle]
      :as _interval-data}
     border-color]
+   (draw-segment-lines cx cy inner-r outer-r
+                       _interval-data border-color nil))
+  ([cx cy inner-r outer-r
+    {:keys [start-angle end-angle]
+     :as _interval-data}
+    border-color
+    line-width]
    ;; Draw radial lines at the start and end angles for clarity.
    (apply q/stroke (or border-color default-line-color))
-   (q/stroke-weight 1)
+   (q/stroke-weight (or line-width 1))
    (q/line (+ cx (* inner-r (q/cos start-angle)))
            (+ cy (* inner-r (q/sin start-angle)))
            (+ cx (* outer-r (q/cos start-angle)))
@@ -80,11 +89,17 @@
 
 (defn- draw-segment
   ([cx cy inner-r outer-r interval-data]
-   (draw-segment cx cy inner-r outer-r interval-data nil))
+   (draw-segment cx cy inner-r outer-r interval-data nil nil))
   ([cx cy inner-r outer-r {:keys [start-angle end-angle color]
                            :as _interval-data}
     border-color]
-   (draw-sector cx cy inner-r outer-r start-angle end-angle color border-color)))
+   (draw-segment cx cy inner-r outer-r _interval-data border-color nil))
+  ([cx cy inner-r outer-r {:keys [start-angle end-angle color]
+                           :as _interval-data}
+    border-color
+    line-width]
+   (draw-sector cx cy inner-r outer-r start-angle end-angle color
+                border-color line-width)))
 
 (defn- ratio<
   [a b]
@@ -217,14 +232,19 @@
                add-interval-colors))))
 
 (defn- draw-ring-intervals
-  [cx cy inner-r outer-r intervals-data base-colors cell-colors border-color]
-  (let [intervals-data (-> intervals-data
-                           (apply-cell-colors base-colors)
-                           (apply-cell-colors cell-colors))]
-    (doseq [interval-data intervals-data]
-      (draw-segment cx cy inner-r outer-r interval-data border-color))
-    (doseq [interval-data intervals-data]
-      (draw-segment-lines cx cy inner-r outer-r interval-data border-color))))
+  ([cx cy inner-r outer-r intervals-data base-colors cell-colors border-color]
+   (draw-ring-intervals cx cy inner-r outer-r intervals-data base-colors
+                        cell-colors border-color nil))
+  ([cx cy inner-r outer-r intervals-data base-colors cell-colors border-color
+    line-width]
+   (let [intervals-data (-> intervals-data
+                            (apply-cell-colors base-colors)
+                            (apply-cell-colors cell-colors))]
+     (doseq [interval-data intervals-data]
+       (draw-segment cx cy inner-r outer-r interval-data border-color line-width))
+     (doseq [interval-data intervals-data]
+       (draw-segment-lines cx cy inner-r outer-r interval-data border-color
+                           line-width)))))
 
 (defn- draw-ring
   ([cx cy inner-r outer-r period scale]
@@ -238,14 +258,16 @@
                         nil)))
 
 (defn- draw-ring-border
-  [cx cy inner-r outer-r border-color]
-  (q/push-style)
-  (q/no-fill)
-  (apply q/stroke border-color)
-  (q/stroke-weight 1)
-  (q/ellipse cx cy (* 2 inner-r) (* 2 inner-r))
-  (q/ellipse cx cy (* 2 outer-r) (* 2 outer-r))
-  (q/pop-style))
+  ([cx cy inner-r outer-r border-color]
+   (draw-ring-border cx cy inner-r outer-r border-color nil))
+  ([cx cy inner-r outer-r border-color line-width]
+   (q/push-style)
+   (q/no-fill)
+   (apply q/stroke border-color)
+   (q/stroke-weight (or line-width 1))
+   (q/ellipse cx cy (* 2 inner-r) (* 2 inner-r))
+   (q/ellipse cx cy (* 2 outer-r) (* 2 outer-r))
+   (q/pop-style)))
 
 (defn- draw-ring-labels
   ([x y label]
@@ -302,7 +324,8 @@
   The radius is derived from the current Quil canvas width and height, so the
   same drawing function works for resizable windows."
   [{:keys [rings background-color base-cell-colors cell-colors
-           ring-border-colors ring-label-outline-colors line-color] :as state}]
+           ring-border-colors ring-label-outline-colors line-color
+           line-width] :as state}]
   (apply q/background (or background-color default-background-color))
   (let [line-color (or line-color default-line-color)
         rings (mapv prepare-ring (or rings (normalize-rings state)))
@@ -316,13 +339,14 @@
         (draw-ring-intervals cx cy inner-r outer-r intervals-data
                              (get base-cell-colors i)
                              (get cell-colors i)
-                             (or (get ring-border-colors i) line-color))))
+                             (or (get ring-border-colors i) line-color)
+                             line-width)))
     ;; Redraw custom ring boundaries on top of all cells so an outer ring
     ;; cannot obscure an inner ring's selected border.
     (doseq [[i _] (map-indexed vector rings)]
       (when-let [border-color (get ring-border-colors i)]
         (let [[inner-r outer-r] (ring-radii i)]
-          (draw-ring-border cx cy inner-r outer-r border-color))))
+          (draw-ring-border cx cy inner-r outer-r border-color line-width))))
     ;; Labels are last so borders and label outlines stay legible.
     (doseq [[i {:keys [scale]}] (map-indexed vector rings)]
       (let [[inner-r _] (ring-radii i)]
@@ -347,7 +371,7 @@
 (defn- horogram-state
   [{:keys [id title scale-data scales rings period width height
            background-color base-cell-colors cell-colors
-           ring-border-colors ring-label-outline-colors line-color
+           ring-border-colors ring-label-outline-colors line-color line-width
            on-click on-right-click]}]
   (let [rings (->> (or rings
                        (normalize-rings {:scales scales
@@ -361,6 +385,7 @@
      :height height
      :background-color (or background-color default-background-color)
      :line-color (or line-color default-line-color)
+     :line-width line-width
      :base-cell-colors (normalize-base-cell-colors base-cell-colors)
      :cell-colors (or cell-colors {})
      :ring-border-colors (or ring-border-colors {})
@@ -471,6 +496,9 @@
     :background-color RGB vector (default [30 0 30])
     :line-color  RGB vector for default cell borders, radial lines, and the
                  center reference point (default [255 255 255])
+    :line-width  stroke width in pixels for cell borders, radial lines, and
+                 ring borders; when omitted, keeps the original per-element
+                 widths (0.5 for cell borders, 1 for radial/ring lines)
     :base-cell-colors vector of per-ring vectors of per-cell RGB colors;
                      cells without a color use the default interval-size color
     :ring-border-colors map of ring-index to RGB color; colors that ring's
@@ -503,6 +531,7 @@
            frame-rate           ;; optional
            background-color     ;; optional
            line-color           ;; optional
+           line-width           ;; optional
            base-cell-colors     ;; optional
            ring-border-colors   ;; optional
            ring-label-outline-colors ;; optional
@@ -522,6 +551,7 @@
                                :height height
                                :background-color background-color
                                :line-color line-color
+                               :line-width line-width
                                :base-cell-colors base-cell-colors
                                :ring-border-colors ring-border-colors
                                :ring-label-outline-colors ring-label-outline-colors
@@ -701,7 +731,7 @@
 
 (defn- save-image-one-shot
   [{:keys [scale-data scales rings period width height id title background-color
-           line-color base-cell-colors cell-colors ring-border-colors
+           line-color line-width base-cell-colors cell-colors ring-border-colors
            ring-label-outline-colors]} path]
   (let [rings (or rings
                   (normalize-rings {:scales scales
@@ -713,6 +743,7 @@
         state {:rings rings
                :background-color (or background-color default-background-color)
                :line-color (or line-color default-line-color)
+               :line-width line-width
                :base-cell-colors (normalize-base-cell-colors base-cell-colors)
                :cell-colors (or cell-colors {})
                :ring-border-colors (or ring-border-colors {})

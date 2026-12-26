@@ -194,10 +194,12 @@
         (let [state (subject/draw-horogram
                      {:id id
                       :scales [scale]
+                      :line-width 5
                       :base-cell-colors [[[255 0 0] [0 255 0]]]
                       :ring-border-colors {0 [255 255 0]}
                       :ring-label-outline-colors {0 [255 255 0]}})]
           (is (= [[[255 0 0] [0 255 0]]] (:base-cell-colors @state)))
+          (is (= 5 (:line-width @state)))
           (is (= {0 [255 255 0]} (:ring-border-colors @state)))
           (is (= {0 [255 255 0]} (:ring-label-outline-colors @state)))
           (is (= [255 0 0] (subject/get-cell-color state 0 0)))))
@@ -236,11 +238,14 @@
                    {:interval 4/3 :start-angle 1 :end-angle 2}]]
     (with-redefs [subject/draw-segment (fn [& args] (swap! segments conj args))
                   subject/draw-segment-lines (fn [& args] (swap! lines conj args))]
-      (#'subject/draw-ring-intervals 0 0 10 20 intervals nil nil [255 255 0])
+      (#'subject/draw-ring-intervals 0 0 10 20 intervals nil nil
+                                    [255 255 0] 5)
       (is (= 2 (count @segments)))
       (is (= 2 (count @lines)))
-      (is (every? #(= [255 255 0] (last %)) @segments))
-      (is (every? #(= [255 255 0] (last %)) @lines)))))
+      (is (every? #(= [255 255 0] (nth % 5)) @segments))
+      (is (every? #(= [255 255 0] (nth % 5)) @lines))
+      (is (every? #(= 5 (last %)) @segments))
+      (is (every? #(= 5 (last %)) @lines)))))
 
 (deftest ring-border-circle-test
   (let [ellipses (atom [])
@@ -254,6 +259,18 @@
       (#'subject/draw-ring-border 100 100 10 20 [255 255 0])
       (is (= [[255 255 0]] @strokes))
       (is (= [[100 100 20 20] [100 100 40 40]] @ellipses)))))
+
+(deftest ring-border-line-width-test
+  (let [weights (atom [])]
+    (with-redefs [q/push-style (fn [] nil)
+                  q/pop-style (fn [] nil)
+                  q/no-fill (fn [] nil)
+                  q/stroke (fn [& _] nil)
+                  q/stroke-weight (fn [w] (swap! weights conj w))
+                  q/ellipse (fn [& _] nil)]
+      (#'subject/draw-ring-border 100 100 10 20 [255 255 0])
+      (#'subject/draw-ring-border 100 100 10 20 [255 255 0] 5)
+      (is (= [1 5] @weights)))))
 
 (deftest ring-label-outline-drawing-test
   (let [text-calls (atom [])
@@ -322,6 +339,11 @@
   (is (= [0 0 0]
          (:line-color (#'subject/horogram-state
                        {:line-color [0 0 0]})))))
+
+(deftest line-width-test
+  (is (nil? (:line-width (#'subject/horogram-state {}))))
+  (is (= 5 (:line-width (#'subject/horogram-state
+                         {:line-width 5})))))
 
 (deftest full-path-test
   (is (.isAbsolute

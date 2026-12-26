@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lattice layout now includes label extents when fitting and centering, uses fixed screen-pixel padding (default 8, configurable with `:view-padding` and `set-view-padding!`), and prevents right-edge label clipping.
 - Lattice layout now includes node marker radii, preventing edge-clipped node circles.
 - Added `:background-color` and `:line-color` options to the lattice and pitch wheel, and `:line-color` to the horogram.
+- Added a `:line-width` option to the horogram for thicker cell, radial, and ring borders.
 - Fixed lattice played-note highlights being covered by node markers.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

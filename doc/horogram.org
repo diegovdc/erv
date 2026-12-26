@@ -78,6 +78,8 @@ color.
 - =:title=, =:width=, =:height=, =:frame-rate=, =:background-color=
 - =:line-color= — RGB color for default cell borders, radial lines, and the
   center point; default =[255 255 255]=
+- =:line-width= — stroke width in pixels for cell borders, radial lines, and
+  ring borders; omitted by default, preserving the original per-element widths
 - =:base-cell-colors= — vector of per-ring vectors of per-cell RGB colors
 - =:ring-border-colors= — map of ring index to RGB border color
 - =:ring-label-outline-colors= — map of ring index to RGB label-outline color

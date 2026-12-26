@@ -236,6 +236,10 @@ Use =:background-color= and =:line-color= to change the default background and
 the color of cell borders, radial lines, and the center point. Per-ring border
 colors still override =:line-color= for their ring.
 
+Use =:line-width= to change the thickness of the cell borders, radial lines,
+and ring borders. Omit it to keep the original widths; =:line-width 5= matches
+the thick preview.
+
 #+begin_src clojure :results output silent
 ;; Cell highlights. Base color and default color are independent of overrides.
 (horogram/set-cell-color phi-horogram 0 0 [255 255 255])
