@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lattice layout now includes node marker radii, preventing edge-clipped node circles.
 - Added `:background-color` and `:line-color` options to the lattice and pitch wheel, and `:line-color` to the horogram.
 - Added a `:line-width` option to the horogram for thicker cell, radial, and ring borders.
+- Horogram ring boundaries are now drawn as true ellipses instead of per-cell polygon strokes, avoiding wavy borders at thick line widths.
 - Fixed lattice played-note highlights being covered by node markers.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

@@ -24,34 +24,29 @@
   [[-1 0] [1 0] [0 -1] [0 1] [-1 -1] [1 -1] [-1 1] [1 1]])
 
 (defn- draw-sector
-  ([cx cy inner-r outer-r start-angle end-angle color]
-   (draw-sector cx cy inner-r outer-r start-angle end-angle color nil nil))
-  ([cx cy inner-r outer-r start-angle end-angle color border-color]
-   (draw-sector cx cy inner-r outer-r start-angle end-angle color border-color nil))
-  ([cx cy inner-r outer-r start-angle end-angle color border-color line-width]
-   (let [end-adjusted (if (< end-angle start-angle)
-                        (+ end-angle (* 2 Math/PI))
-                        end-angle)
-         steps 30]
-     (q/push-style)
-     (apply q/fill color)
-     (apply q/stroke (or border-color default-line-color))
-     (q/stroke-weight (or line-width 0.5))
-     (q/begin-shape)
-     (q/vertex (+ cx (* inner-r (q/cos start-angle)))
-               (+ cy (* inner-r (q/sin start-angle))))
-     (doseq [i (range (inc steps))]
-       (let [theta (+ start-angle (* (/ i steps) (- end-adjusted start-angle)))
-             x (+ cx (* outer-r (q/cos theta)))
-             y (+ cy (* outer-r (q/sin theta)))]
-         (q/vertex x y)))
-     (doseq [i (range (inc steps))]
-       (let [theta (- end-adjusted (* (/ i steps) (- end-adjusted start-angle)))
-             x (+ cx (* inner-r (q/cos theta)))
-             y (+ cy (* inner-r (q/sin theta)))]
-         (q/vertex x y)))
-     (q/end-shape :close)
-     (q/pop-style))))
+  [cx cy inner-r outer-r start-angle end-angle color]
+  (let [end-adjusted (if (< end-angle start-angle)
+                       (+ end-angle (* 2 Math/PI))
+                       end-angle)
+        steps 30]
+    (q/push-style)
+    (apply q/fill color)
+    (q/no-stroke)
+    (q/begin-shape)
+    (q/vertex (+ cx (* inner-r (q/cos start-angle)))
+              (+ cy (* inner-r (q/sin start-angle))))
+    (doseq [i (range (inc steps))]
+      (let [theta (+ start-angle (* (/ i steps) (- end-adjusted start-angle)))
+            x (+ cx (* outer-r (q/cos theta)))
+            y (+ cy (* outer-r (q/sin theta)))]
+        (q/vertex x y)))
+    (doseq [i (range (inc steps))]
+      (let [theta (- end-adjusted (* (/ i steps) (- end-adjusted start-angle)))
+            x (+ cx (* inner-r (q/cos theta)))
+            y (+ cy (* inner-r (q/sin theta)))]
+        (q/vertex x y)))
+    (q/end-shape :close)
+    (q/pop-style)))
 
 (defn- draw-segment-lines
   ([cx cy inner-r outer-r interval-data]
@@ -68,8 +63,10 @@
     border-color
     line-width]
    ;; Draw radial lines at the start and end angles for clarity.
+   (q/push-style)
    (apply q/stroke (or border-color default-line-color))
    (q/stroke-weight (or line-width 1))
+   (q/stroke-cap :square)
    (q/line (+ cx (* inner-r (q/cos start-angle)))
            (+ cy (* inner-r (q/sin start-angle)))
            (+ cx (* outer-r (q/cos start-angle)))
@@ -77,7 +74,8 @@
    (q/line (+ cx (* inner-r (q/cos end-angle)))
            (+ cy (* inner-r (q/sin end-angle)))
            (+ cx (* outer-r (q/cos end-angle)))
-           (+ cy (* outer-r (q/sin end-angle))))))
+           (+ cy (* outer-r (q/sin end-angle))))
+   (q/pop-style)))
 
 (defn- ratio->radians
   ([ratio] (ratio->radians ratio 2))
@@ -88,18 +86,8 @@
         :cljs (* degrees (/ Math/PI 180))))))
 
 (defn- draw-segment
-  ([cx cy inner-r outer-r interval-data]
-   (draw-segment cx cy inner-r outer-r interval-data nil nil))
-  ([cx cy inner-r outer-r {:keys [start-angle end-angle color]
-                           :as _interval-data}
-    border-color]
-   (draw-segment cx cy inner-r outer-r _interval-data border-color nil))
-  ([cx cy inner-r outer-r {:keys [start-angle end-angle color]
-                           :as _interval-data}
-    border-color
-    line-width]
-   (draw-sector cx cy inner-r outer-r start-angle end-angle color
-                border-color line-width)))
+  [cx cy inner-r outer-r {:keys [start-angle end-angle color]}]
+  (draw-sector cx cy inner-r outer-r start-angle end-angle color))
 
 (defn- ratio<
   [a b]
@@ -241,7 +229,7 @@
                             (apply-cell-colors base-colors)
                             (apply-cell-colors cell-colors))]
      (doseq [interval-data intervals-data]
-       (draw-segment cx cy inner-r outer-r interval-data border-color line-width))
+       (draw-segment cx cy inner-r outer-r interval-data))
      (doseq [interval-data intervals-data]
        (draw-segment-lines cx cy inner-r outer-r interval-data border-color
                            line-width)))))
@@ -256,6 +244,15 @@
                         nil
                         cell-colors
                         nil)))
+
+(defn- draw-ring-circle
+  [cx cy radius color stroke-weight]
+  (q/push-style)
+  (q/no-fill)
+  (apply q/stroke color)
+  (q/stroke-weight stroke-weight)
+  (q/ellipse cx cy (* 2 radius) (* 2 radius))
+  (q/pop-style))
 
 (defn- draw-ring-border
   ([cx cy inner-r outer-r border-color]
@@ -341,6 +338,13 @@
                              (get cell-colors i)
                              (or (get ring-border-colors i) line-color)
                              line-width)))
+    ;; Default ring boundaries are true ellipses, so thick strokes stay smooth.
+    (when (seq rings)
+      (let [[inner-r _] (ring-radii 0)]
+        (draw-ring-circle cx cy inner-r line-color (or line-width 0.5)))
+      (doseq [[i _] (map-indexed vector rings)]
+        (let [[_ outer-r] (ring-radii i)]
+          (draw-ring-circle cx cy outer-r line-color (or line-width 0.5)))))
     ;; Redraw custom ring boundaries on top of all cells so an outer ring
     ;; cannot obscure an inner ring's selected border.
     (doseq [[i _] (map-indexed vector rings)]
@@ -498,7 +502,8 @@
                  center reference point (default [255 255 255])
     :line-width  stroke width in pixels for cell borders, radial lines, and
                  ring borders; when omitted, keeps the original per-element
-                 widths (0.5 for cell borders, 1 for radial/ring lines)
+                 widths (0.5 for ring boundaries, 1 for radial and custom
+                 ring-border lines)
     :base-cell-colors vector of per-ring vectors of per-cell RGB colors;
                      cells without a color use the default interval-size color
     :ring-border-colors map of ring-index to RGB color; colors that ring's

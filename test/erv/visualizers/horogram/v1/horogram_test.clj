@@ -242,10 +242,62 @@
                                     [255 255 0] 5)
       (is (= 2 (count @segments)))
       (is (= 2 (count @lines)))
-      (is (every? #(= [255 255 0] (nth % 5)) @segments))
       (is (every? #(= [255 255 0] (nth % 5)) @lines))
-      (is (every? #(= 5 (last %)) @segments))
       (is (every? #(= 5 (last %)) @lines)))))
+
+(deftest draw-sector-fill-only-test
+  (let [fills (atom [])
+        strokes (atom [])
+        no-strokes (atom 0)]
+    (with-redefs [q/push-style (fn [] nil)
+                  q/pop-style (fn [] nil)
+                  q/fill (fn [& args] (swap! fills conj args))
+                  q/stroke (fn [& args] (swap! strokes conj args))
+                  q/no-stroke (fn [] (swap! no-strokes inc))
+                  q/begin-shape (fn [] nil)
+                  q/vertex (fn [& _] nil)
+                  q/end-shape (fn [& _] nil)
+                  q/cos (fn [x] (Math/cos x))
+                  q/sin (fn [x] (Math/sin x))]
+      (#'subject/draw-sector 0 0 10 20 0 1 [255 0 0])
+      (is (= 1 @no-strokes))
+      (is (empty? @strokes))
+      (is (= [[255 0 0]] @fills)))))
+
+(deftest default-ring-boundaries-use-ellipses-test
+  (let [ellipses (atom [])
+        current-weight (atom nil)
+        line-caps (atom [])]
+    (with-redefs [q/width (constantly 800)
+                  q/height (constantly 800)
+                  q/background (fn [& _] nil)
+                  q/push-style (fn [] nil)
+                  q/pop-style (fn [] nil)
+                  q/fill (fn [& _] nil)
+                  q/no-fill (fn [] nil)
+                  q/no-stroke (fn [] nil)
+                  q/stroke (fn [& _] nil)
+                  q/stroke-weight (fn [w] (reset! current-weight w))
+                  q/stroke-cap (fn [cap] (swap! line-caps conj cap))
+                  q/ellipse (fn [_ _ w h]
+                              (swap! ellipses conj [w h @current-weight]))
+                  q/line (fn [& _] nil)
+                  q/begin-shape (fn [] nil)
+                  q/vertex (fn [& _] nil)
+                  q/end-shape (fn [& _] nil)
+                  q/cos (fn [x] (Math/cos x))
+                  q/sin (fn [x] (Math/sin x))
+                  q/text-size (fn [& _] nil)
+                  q/text-align (fn [& _] nil)
+                  q/text (fn [& _] nil)
+                  q/point (fn [& _] nil)]
+      (#'subject/draw
+       (#'subject/horogram-state
+        {:scales [[{:bounded-ratio 1} {:bounded-ratio 3/2}]]
+         :line-width 5}))
+      (is (= 2 (count @ellipses)))
+      (is (every? #(= 5 (last %)) @ellipses))
+      (is (= [:square :square] @line-caps)))))
 
 (deftest ring-border-circle-test
   (let [ellipses (atom [])
