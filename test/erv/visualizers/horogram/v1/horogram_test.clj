@@ -316,6 +316,13 @@
          (:background-color (#'subject/horogram-state
                              {:background-color [0 0 0]})))))
 
+(deftest line-color-test
+  (is (= [255 255 255]
+         (:line-color (#'subject/horogram-state {}))))
+  (is (= [0 0 0]
+         (:line-color (#'subject/horogram-state
+                       {:line-color [0 0 0]})))))
+
 (deftest full-path-test
   (is (.isAbsolute
        (java.io.File. (#'subject/full-path "horogram-test.png")))))

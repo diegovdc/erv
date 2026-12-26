@@ -164,6 +164,18 @@
     (is (= (:arcs base) (:arcs result)))
     (is (= {} (:played-notes result)))))
 
+(deftest make-state-colors-test
+  (let [result (state/make-state {:ratios [(r 1) (r 3 2)]
+                                  :period (r 2)
+                                  :background-color [10 20 30]
+                                  :line-color [4 5 6]})
+        defaults (state/make-state {:ratios [(r 1)]
+                                    :period (r 2)})]
+    (is (= [10 20 30] (:background-color result)))
+    (is (= [4 5 6] (:line-color result)))
+    (is (= [0 0 0] (:background-color defaults)))
+    (is (= [255 255 255] (:line-color defaults)))))
+
 (deftest concat-scales-keeps-first-label-test
   (let [first-note {:bounded-ratio (r 3 2) :bounding-period (r 2)}
         duplicate {:bounded-ratio (r 3 2) :bounding-period (r 2)

@@ -234,12 +234,25 @@
               (drawn-point-strokes @data-atom))))))
 
 #?(:clj
+   (deftest draw-lattice-colors-test
+     (let [data-atom (with-redefs [q/sketch (fn [& _] ::fake-applet)]
+                       (lattice/draw-lattice
+                        {:ratios [1 3/2]
+                         :background-color [10 20 30]
+                         :line-color [4 5 6]}))]
+       (is (= [10 20 30] (:background-color @data-atom)))
+       (is (= [4 5 6] (:line-color @data-atom)))
+       (is (= [[4 5 6] [4 5 6]]
+              (drawn-point-strokes @data-atom))))))
+
+#?(:clj
    (deftest node-style-test
      (is (#'lattice/virtual-node-style? {:virtual true}))
      (is (#'lattice/virtual-node-style? {:lattice/config :virtual}))
      (is (= [120 120 120] (#'lattice/node-color {:virtual true})))
      (is (= [1 2 3]
             (#'lattice/node-color {:lattice/config {:color [1 2 3]}})))
+     (is (= [4 5 6] (#'lattice/node-color {} [4 5 6])))
      (is (= #{[0 0]}
             (#'lattice/virtual-coords
              [{:coords {:x 0 :y 0} :lattice/config :virtual}])))

@@ -63,8 +63,10 @@
   [state]
   (let [{:keys [scale+added-notes arcs max-arcs analyze-cs? note-angles
                 note-labels interval-labels interval-angles played-notes
-                label-size virtual-line-angles]}
+                label-size virtual-line-angles background-color line-color]}
         @state
+        background-color (or background-color state/default-background-color)
+        line-color (or line-color state/default-line-color)
         {:keys [cx cy diam radius scale]}
         (wheel-geometry (q/width) (q/height))
         node-diameter (* node-size scale)
@@ -72,9 +74,9 @@
         cents-offset (* cents-label-offset scale)
         arc-base (* 140 scale)
         arc-step (* 10 scale)]
-    (q/background 0)
+    (apply q/background background-color)
     (q/translate cx cy)
-    (q/stroke 255)
+    (apply q/stroke line-color)
 
     (q/no-fill)
     (q/stroke-weight 4)
@@ -88,18 +90,18 @@
       (dashed-line! radius)
       (q/pop-matrix))
 
-    (q/stroke 255)
+    (apply q/stroke line-color)
     (q/stroke-weight 4)
     (doseq [[angle {:keys [color]}] (map vector note-angles scale+added-notes)]
       (q/push-matrix)
       (q/rotate angle)
       (if color
         (apply q/stroke color)
-        (q/stroke 255))
+        (apply q/stroke line-color))
       (q/line 0 0 radius 0)
       (q/pop-matrix))
 
-    (q/stroke 255)
+    (apply q/stroke line-color)
 
     ;; Draw a circle at x y with the correct diameter.
     (q/ellipse 0 0 diam diam)
@@ -117,7 +119,7 @@
       (q/rotate angle)
       (if color
         (apply q/fill color)
-        (q/fill 255))
+        (apply q/fill line-color))
       (q/ellipse radius 0 node-diameter node-diameter)
       (q/pop-matrix))
 
@@ -135,7 +137,7 @@
             (q/ellipse radius 0 diameter diameter))
           (q/pop-matrix))))
 
-    (q/fill 255)
+    (apply q/fill line-color)
     (q/text-align :center :center)
     (q/text-size label-size)
     (doseq [[label angle] (map vector note-labels note-angles)]
@@ -162,6 +164,9 @@
     :virtual-lines vector of scale-like note maps (:bounded-ratio and
                  :bounding-period), drawn as dashed guide lines; they do not
                  participate in labels, intervals, arcs, or highlighting
+    :background-color RGB vector (default [0 0 0])
+    :line-color  RGB vector for default lines, markers, and labels
+                 (default [255 255 255])
     :analyze-cs? when true, compute and draw non-constant-structure arcs
     :text-type   :ratios (default) or :cents for the note-line labels
     :label-size  size for note-line and interval labels (default 16)
@@ -171,8 +176,8 @@
     :host        ClojureScript canvas host element or id
 
   Reusing an `:id` updates the existing sketch. Current highlights,
-  `:text-type`, and `:label-size` are preserved unless the display options are
-  supplied in the new config."
+  `:text-type`, `:label-size`, `:background-color`, and `:line-color` are
+  preserved unless the display options are supplied in the new config."
   [{:keys [id scale-data on-close host frame-rate]
     :or {on-close (fn [])
          host "pitch-wheel"
@@ -185,7 +190,13 @@
                  (assoc :text-type (:text-type previous))
 
                  (and previous (not (contains? config :label-size)))
-                 (assoc :label-size (:label-size previous)))
+                 (assoc :label-size (:label-size previous))
+
+                 (and previous (not (contains? config :background-color)))
+                 (assoc :background-color (:background-color previous))
+
+                 (and previous (not (contains? config :line-color)))
+                 (assoc :line-color (:line-color previous)))
         scl-name (-> scale-data :meta :scl/name)
         title (if scl-name
                 (str scl-name " (" id ")")

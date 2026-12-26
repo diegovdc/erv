@@ -30,7 +30,8 @@
                    ratio->node-name)
              ratio->node-name)))
 
-(def ^:private default-node-color [255 255 255])
+(def ^:private default-background-color [0 0 0])
+(def ^:private default-line-color [255 255 255])
 (def ^:private virtual-node-color [120 120 120])
 (def ^:private edge-stroke-weight 0.2)
 (def ^:private node-stroke-weight 3.5)
@@ -75,12 +76,14 @@
       (= :virtual (:lattice/config node-data))))
 
 (defn- node-color
-  [node-data]
-  (let [config (:lattice/config node-data)]
-    (or (when (map? config) (:color config))
-        (if (virtual-node-style? node-data)
-          virtual-node-color
-          default-node-color))))
+  ([node-data]
+   (node-color node-data default-line-color))
+  ([node-data line-color]
+   (let [config (:lattice/config node-data)]
+     (or (when (map? config) (:color config))
+         (if (virtual-node-style? node-data)
+           virtual-node-color
+           line-color)))))
 
 (defn- virtual-coords
   [data]
@@ -220,8 +223,10 @@
   (let [lattice-data* @lattice-data
         {:keys [data edges min-x max-x min-y max-y period played-notes
                 ratio->node-name ratio->label virtual-node-labels
-                view-padding]}
+                view-padding background-color line-color]}
         lattice-data*
+        background-color (or background-color default-background-color)
+        line-color (or line-color default-line-color)
         text-type* @text-type
         label-widths (node-label-widths data text-type* period ratio->node-name
                                         ratio->label virtual-node-labels)
@@ -234,18 +239,18 @@
         (view-geometry (q/width) (q/height) min-x max-x min-y max-y
                        view-padding)
         virtual-coord-set (virtual-coords data)]
-    (q/background 0)
+    (apply q/background background-color)
     (q/translate cx cy)
     (q/scale zoom)
 
-    (q/stroke 255 255)
+    (apply q/stroke line-color)
 
-    (q/fill 255 255)
+    (apply q/fill line-color)
     #_(q/push-matrix)
     (q/translate (- (/ (+ max-x min-x) 2))
                  (- (/ (+ max-y min-y) 2)))
 
-    (q/fill 255)
+    (apply q/fill line-color)
     (q/stroke-weight edge-stroke-weight)
     (doseq [edge edges]
       (let [[coords-1 coords-2] edge
@@ -253,7 +258,7 @@
                                     [(:x coords-1) (:y coords-1)])
                          (contains? virtual-coord-set
                                     [(:x coords-2) (:y coords-2)]))]
-        (q/stroke (if virtual? virtual-node-color default-node-color))
+        (q/stroke (if virtual? virtual-node-color line-color))
         (if virtual?
           (dotted-line! (:x coords-1) (:y coords-1)
                         (:x coords-2) (:y coords-2))
@@ -267,16 +272,16 @@
         (do
           (q/no-fill)
           (q/stroke-weight virtual-node-stroke-weight)
-          (apply q/stroke (node-color node-data))
+          (apply q/stroke (node-color node-data line-color))
           (q/ellipse (:x coords) (:y coords)
                      virtual-node-diameter virtual-node-diameter))
         (do
-          (q/fill (node-color node-data))
+          (q/fill (node-color node-data line-color))
           (q/stroke-weight node-stroke-weight)
-          (apply q/stroke (node-color node-data))
+          (apply q/stroke (node-color node-data line-color))
           (q/point (:x coords) (:y coords))))
       (q/stroke-weight node-stroke-weight)
-      (q/stroke 255 255))
+      (apply q/stroke line-color))
     (doseq [{:keys [coords ratio] :as node-data} data]
       (when (and (not (:virtual node-data))
                  (not-empty (get played-notes ratio)))
@@ -290,7 +295,7 @@
           (apply q/stroke color)
           (q/point (:x coords) (:y coords)))))
     (q/stroke-weight node-stroke-weight)
-    (q/stroke 255 255)
+    (apply q/stroke line-color)
     (q/stroke-weight 0)
     #_(q/fill 255 0 0)
     (doseq [{:keys [coords] :as node-data} data]
@@ -298,7 +303,7 @@
         (q/text-size (node-label-size node-data))
         (q/fill (if (virtual-node-style? node-data)
                   virtual-node-color
-                  default-node-color))
+                  line-color))
         (q/text (label-text text-type* period ratio->node-name ratio->label
                             node-data)
                 (+ (:x coords) 2) (- (:y coords) 0.4))))))
@@ -321,6 +326,8 @@
            virtual-nodes
            virtual-node-labels
            view-padding
+           background-color
+           line-color
            custom-edges ;; a set of ratios that should also be connected, i.e. #{17/7}
            on-close
            frame-rate
@@ -332,6 +339,8 @@
          virtual-nodes true
          virtual-node-labels true
          view-padding default-view-padding
+         background-color default-background-color
+         line-color default-line-color
          frame-rate 24
          host "lattice-canvas"}}]
   (let [ratios (->> (if scale-data
@@ -371,6 +380,9 @@
                                  :virtual-nodes virtual-nodes
                                  :virtual-node-labels virtual-node-labels
                                  :view-padding (normalize-view-padding view-padding)
+                                 :background-color (or background-color
+                                                       default-background-color)
+                                 :line-color (or line-color default-line-color)
                                  :text-type text-type)
                           add-node-labels)
         lattice-data (if existing-lattice

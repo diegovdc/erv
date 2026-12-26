@@ -232,6 +232,10 @@ horogram/default-interval-colors
 
 In ClojureScript, add =:host "your-canvas-id"= to the sketch options.
 
+Use =:background-color= and =:line-color= to change the default background and
+the color of cell borders, radial lines, and the center point. Per-ring border
+colors still override =:line-color= for their ring.
+
 #+begin_src clojure :results output silent
 ;; Cell highlights. Base color and default color are independent of overrides.
 (horogram/set-cell-color phi-horogram 0 0 [255 255 255])
@@ -332,6 +336,18 @@ Layout padding is a fixed distance in screen pixels, defaulting to 8. Set
 
 #+begin_src clojure :results output silent
 (lattice/set-view-padding! centaura-lattice 16)
+#+end_src
+
+Use =:background-color= and =:line-color= to theme the canvas. =:line-color=
+applies to default edges, node markers, and labels; per-note
+=:lattice/config :color= values and virtual styles still take precedence.
+
+#+begin_src clojure :results output silent
+(lattice/draw-lattice
+ {:id               :demo-light
+  :scale-data       centaura-data
+  :background-color [255 255 255]
+  :line-color       [0 0 0]})
 #+end_src
 
 In ClojureScript single-page apps, call =close-lattice!= from the component's
@@ -538,7 +554,7 @@ arcs.
 
 #+begin_src clojure :results output silent
 ;; Drawing again with the same id updates the existing sketch, preserving
-;; highlights, :text-type, and :label-size unless overridden.
+;; highlights, :text-type, :label-size, and colors unless overridden.
 (pitch-wheel/draw!
  {:id          :my-pw
   :scale-data  cps-scale
@@ -591,6 +607,10 @@ display. This also applies to =:added-notes=.
 #+end_src
 
 The same note labels are also used by =draw-lattice=.
+
+Use =:background-color= and =:line-color= to theme the wheel. =:line-color=
+applies to default note lines, the outer circle, markers, and labels; per-note
+colors and virtual-line styling still take precedence where present.
 
 Virtual guide lines can be added with =:virtual-lines=. They use the same
 note shape as a scale, requiring =:bounded-ratio= and =:bounding-period=.

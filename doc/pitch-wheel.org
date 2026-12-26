@@ -47,9 +47,9 @@ The =:added-notes= maps are merged with the scale. They usually provide
 
 Calling =draw!= again with the same =:id= updates the existing sketch. It
 resets the state atom and returns that same atom. Current highlights,
-=:text-type=, and =:label-size= are preserved unless those display options are
-supplied in the new config. Pass =:scale-data= or =:ratios= again to rebuild the
-wheel:
+=:text-type=, =:label-size=, =:background-color=, and =:line-color= are
+preserved unless those display options are supplied in the new config. Pass
+=:scale-data= or =:ratios= again to rebuild the wheel:
 
 #+begin_src clojure :results output silent
 (pitch-wheel/draw!
@@ -150,6 +150,9 @@ overridden. Calling =draw!= without an =:id= creates a new sketch.
 - =:ratios= — a vector of ratios, converted with =ratios->scale=
 - =:period= — period override; defaults to =:meta :period= or 2
 - =:added-notes= — vector of note maps added to the base scale
+- =:background-color= — RGB background color; default =[0 0 0]=
+- =:line-color= — RGB color for default note lines, outer circle, markers, and
+  labels; default =[255 255 255]=
 - =:virtual-lines= — vector of scale-like note maps drawn as dashed guide
   lines; defaults to none
 - =:analyze-cs?= — when true, compute and draw non-constant-structure arcs

@@ -134,6 +134,9 @@ A note may include an optional =:lattice/config=. The accepted values are:
   use =nil= or =false= to hide them
 - =:view-padding= — fixed screen-pixel padding around the fitted content;
   default 8
+- =:background-color= — RGB background color; default =[0 0 0]=
+- =:line-color= — RGB color for default edges, node markers, and labels;
+  default =[255 255 255]=
 - =:custom-edges= — set of ratios to connect in addition to single-factor
   edges; defaults to =:lattice/custom-edges= metadata or =#{}=
 - =:frame-rate= — draw rate, default 24
@@ -199,9 +202,9 @@ existing lattice canvas and highlight state:
 =update-ratios!= recomputes the lattice with the current coordinate map and the
 current =:custom-edges= and =:period=, and preserves =:played-notes=,
 =:ratio->node-name=, =:ratio->label=, =:ratio->config=, =:virtual-nodes=,
-=:virtual-node-labels=, =:view-padding=, and =:text-type=. Creating a new
-=draw-lattice= for the same =:id= instead replaces the state and clears played
-notes.
+=:virtual-node-labels=, =:view-padding=, =:background-color=, =:line-color=,
+and =:text-type=. Creating a new =draw-lattice= for the same =:id= instead
+replaces the state and clears played notes.
 
 * Closing the lattice
 

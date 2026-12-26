@@ -76,6 +76,8 @@ color.
 - =:scales= or =:scale-data= — the scales to draw
 - =:period= — optional period; defaults to 2, or to the scale-data metadata
 - =:title=, =:width=, =:height=, =:frame-rate=, =:background-color=
+- =:line-color= — RGB color for default cell borders, radial lines, and the
+  center point; default =[255 255 255]=
 - =:base-cell-colors= — vector of per-ring vectors of per-cell RGB colors
 - =:ring-border-colors= — map of ring index to RGB border color
 - =:ring-label-outline-colors= — map of ring index to RGB label-outline color

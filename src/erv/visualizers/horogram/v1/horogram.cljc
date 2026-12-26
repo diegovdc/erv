@@ -17,7 +17,7 @@
 (def ^:private default-background-color
   [30 0 30])
 
-(def ^:private default-border-color
+(def ^:private default-line-color
   [255 255 255])
 
 (def ^:private label-outline-offsets
@@ -33,7 +33,7 @@
          steps 30]
      (q/push-style)
      (apply q/fill color)
-     (apply q/stroke (or border-color default-border-color))
+     (apply q/stroke (or border-color default-line-color))
      (q/stroke-weight 0.5)
      (q/begin-shape)
      (q/vertex (+ cx (* inner-r (q/cos start-angle)))
@@ -59,7 +59,7 @@
      :as _interval-data}
     border-color]
    ;; Draw radial lines at the start and end angles for clarity.
-   (apply q/stroke (or border-color default-border-color))
+   (apply q/stroke (or border-color default-line-color))
    (q/stroke-weight 1)
    (q/line (+ cx (* inner-r (q/cos start-angle)))
            (+ cy (* inner-r (q/sin start-angle)))
@@ -302,9 +302,10 @@
   The radius is derived from the current Quil canvas width and height, so the
   same drawing function works for resizable windows."
   [{:keys [rings background-color base-cell-colors cell-colors
-           ring-border-colors ring-label-outline-colors] :as state}]
+           ring-border-colors ring-label-outline-colors line-color] :as state}]
   (apply q/background (or background-color default-background-color))
-  (let [rings (mapv prepare-ring (or rings (normalize-rings state)))
+  (let [line-color (or line-color default-line-color)
+        rings (mapv prepare-ring (or rings (normalize-rings state)))
         {:keys [cx cy ring-width]} (horogram-layout rings (q/width) (q/height))
         ring-radii (fn [i]
                      (let [inner-r (* ring-width (inc i))]
@@ -315,7 +316,7 @@
         (draw-ring-intervals cx cy inner-r outer-r intervals-data
                              (get base-cell-colors i)
                              (get cell-colors i)
-                             (get ring-border-colors i))))
+                             (or (get ring-border-colors i) line-color))))
     ;; Redraw custom ring boundaries on top of all cells so an outer ring
     ;; cannot obscure an inner ring's selected border.
     (doseq [[i _] (map-indexed vector rings)]
@@ -330,7 +331,7 @@
                           (str (count scale))
                           (get ring-label-outline-colors i))))
     ;; Reference point at the center.
-    (q/stroke 255 255 255)
+    (apply q/stroke line-color)
     (q/stroke-weight 3)
     (q/point cx cy)))
 
@@ -346,7 +347,7 @@
 (defn- horogram-state
   [{:keys [id title scale-data scales rings period width height
            background-color base-cell-colors cell-colors
-           ring-border-colors ring-label-outline-colors
+           ring-border-colors ring-label-outline-colors line-color
            on-click on-right-click]}]
   (let [rings (->> (or rings
                        (normalize-rings {:scales scales
@@ -359,6 +360,7 @@
      :width width
      :height height
      :background-color (or background-color default-background-color)
+     :line-color (or line-color default-line-color)
      :base-cell-colors (normalize-base-cell-colors base-cell-colors)
      :cell-colors (or cell-colors {})
      :ring-border-colors (or ring-border-colors {})
@@ -467,6 +469,8 @@
     :height      initial canvas height (default 800)
     :frame-rate  draw loop rate (default 1)
     :background-color RGB vector (default [30 0 30])
+    :line-color  RGB vector for default cell borders, radial lines, and the
+                 center reference point (default [255 255 255])
     :base-cell-colors vector of per-ring vectors of per-cell RGB colors;
                      cells without a color use the default interval-size color
     :ring-border-colors map of ring-index to RGB color; colors that ring's
@@ -498,6 +502,7 @@
            height               ;; optional
            frame-rate           ;; optional
            background-color     ;; optional
+           line-color           ;; optional
            base-cell-colors     ;; optional
            ring-border-colors   ;; optional
            ring-label-outline-colors ;; optional
@@ -516,6 +521,7 @@
                                :width width
                                :height height
                                :background-color background-color
+                               :line-color line-color
                                :base-cell-colors base-cell-colors
                                :ring-border-colors ring-border-colors
                                :ring-label-outline-colors ring-label-outline-colors
@@ -695,7 +701,7 @@
 
 (defn- save-image-one-shot
   [{:keys [scale-data scales rings period width height id title background-color
-           base-cell-colors cell-colors ring-border-colors
+           line-color base-cell-colors cell-colors ring-border-colors
            ring-label-outline-colors]} path]
   (let [rings (or rings
                   (normalize-rings {:scales scales
@@ -706,6 +712,7 @@
         title (horogram-title (or id ::horogram) title)
         state {:rings rings
                :background-color (or background-color default-background-color)
+               :line-color (or line-color default-line-color)
                :base-cell-colors (normalize-base-cell-colors base-cell-colors)
                :cell-colors (or cell-colors {})
                :ring-border-colors (or ring-border-colors {})

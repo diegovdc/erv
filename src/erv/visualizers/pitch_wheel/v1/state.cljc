@@ -16,6 +16,9 @@
 
 (def additional-note-color [0 255 0])
 
+(def default-background-color [0 0 0])
+(def default-line-color [255 255 255])
+
 (defn scale+added-notes
   "`scale` is a scale, added notes is a vector of numbers"
   [scale added-notes]
@@ -110,7 +113,7 @@
 
 (defn make-state
   [{:keys [scale-data ratios period added-notes analyze-cs? text-type
-           label-size virtual-lines]
+           label-size virtual-lines background-color line-color]
     :or {added-notes []
          virtual-lines []
          label-size 16}}]
@@ -136,6 +139,8 @@
      :scale+added-notes scale+added-notes*
      :virtual-lines virtual-lines
      :virtual-line-angles virtual-line-angles
+     :background-color (or background-color default-background-color)
+     :line-color (or line-color default-line-color)
      :note-angles note-angles
      :note-cents note-cents
      :note-labels
