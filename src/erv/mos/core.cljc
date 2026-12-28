@@ -5,7 +5,7 @@
    [erv.mos.ratios :as ratios]
    [erv.mos.submos :as submos]))
 
-(defn make-mos
+(defn make
   "Generate the MOS interval sequences for a period and generator."
   [period generator]
   (degrees/make-mos period generator))
