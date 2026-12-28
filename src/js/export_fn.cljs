@@ -10,7 +10,7 @@
 
 (defn generate-exports []
   (clj->js {:cps {:make (comp clj->js cps/make)}
-            :mos {:make (comp clj->js mos/make-mos)}
+            :mos {:make (comp clj->js mos/make)}
             :edo {:fromPattern (comp clj->js edo/from-pattern)}
             :utils {:rotate (comp clj->js utils/rotate)
                     :ratioToCents (comp clj->js conv/ratio->cents)

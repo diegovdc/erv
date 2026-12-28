@@ -9,23 +9,23 @@ internal use, but =erv.mos.core= is the recommended entry point.
 
 | Name | Arguments | Purpose |
 |------+-----------+---------|
-| =make-mos= | =[period generator]= | Generate the MOS interval sequences for a period and generator. |
+| =make= | =[period generator]= | Generate the MOS interval sequences for a period and generator. |
 | =make-all= | =[generator mos]= or =[generator mos mos-to-exclude]= | Generate all secondary and traverse sub-MOS entries. |
 | =gen->scale-data-vec= | =[gen period & options]= | Generate a vector of MOS scale-data maps. |
 
 The optional third argument to =make-all= is accepted as =mos-to-exclude= but
 is currently unused.
 
-** =make-mos=
+** =make=
 
-=make-mos= generates the MOS interval sequences for a period and generator.
+=make= generates the MOS interval sequences for a period and generator.
 The period and generator are numbers, and the result is a vector of interval
 sequences:
 
 #+begin_src clojure
 (require '[erv.mos.core :as mos])
 
-(mos/make-mos 12 7)
+(mos/make 12 7)
 ;; => [[12]
 ;;     [7 5]
 ;;     [2 5 5]
@@ -43,7 +43,7 @@ is reserved for excluding a MOS pattern but is currently unused.
 #+begin_src clojure
 (require '[erv.mos.core :as mos])
 
-(def my-mos (mos/make-mos 12 7))
+(def my-mos (mos/make 12 7))
 
 (->> (mos/make-all 7 (nth my-mos 3))
      (map :pattern))

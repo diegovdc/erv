@@ -68,21 +68,21 @@ For an introduction to MOS scales:
 
 | Name                | Arguments                                         | Purpose                                                         |
 |---------------------+---------------------------------------------------+-----------------------------------------------------------------|
-| =make-mos=            | =[period generator]=                                | Generate the MOS interval sequences for a period and generator. |
+| =make=                | =[period generator]=                                | Generate the MOS interval sequences for a period and generator. |
 | =make-all=            | =[generator mos]= or =[generator mos mos-to-exclude]= | Generate all secondary and traverse sub-MOS entries.            |
 | =gen->scale-data-vec= | =[gen period & options]=                            | Generate a vector of MOS scale-data maps.                       |
 
 The optional third argument to =make-all= is accepted as =mos-to-exclude= but
 is currently unused.
 
-*** =make-mos=
+*** =make=
 
 #+begin_src clojure
 (require '[erv.mos.core :as mos])
 
 (def period 31)
 (def generator 13)
-(def my-mos (mos/make-mos period generator))
+(def my-mos (mos/make period generator))
 my-mos
 #+end_src
 
@@ -91,7 +91,7 @@ my-mos
 #+begin_src clojure
 (require '[erv.mos.core :as mos])
 
-(def my-mos (mos/make-mos 31 13))
+(def my-mos (mos/make 31 13))
 ;; this will generate all secondary MOS and all possible traverse MOS
 (->> (mos/make-all 13 (nth my-mos 3))
      (map :pattern))

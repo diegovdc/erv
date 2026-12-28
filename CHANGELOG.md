@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moved `+cents`, `+degree`, and `+degrees` from `erv.cps.utils` to `erv.utils.scale`.
 - Fixed renamed CPS utility references and cleaned up `erv.cps.utils`.
 - Renamed `erv.cps.utils/make-degree->note` to `degree->note`.
+- Renamed `erv.mos.core/make-mos` to `make`.
 - Pitch-wheel now defaults to a 24 FPS draw rate and accepts a `:frame-rate` option.
 
 ### Deprecated
