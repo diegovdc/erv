@@ -272,6 +272,12 @@
                (let [token (pitch-token line)]
                  [token (parse-pitch-value token line)])))))
 
+(defn- token->ratio
+  [[token value]]
+  (if (str/includes? token ".")
+    (conv/cents->ratio value)
+    value))
+
 (defn get-title
   "Get the SCL scale title from the first comment line."
   [scl]
@@ -308,12 +314,8 @@
   `:bounded-ratio` and `:bounding-period`."
   [scl]
   (let [token-data (scale-token-data scl)
-        period (second (last token-data))
-        ratios* (map (fn [[token value]]
-                       (if (str/includes? token ".")
-                         (conv/cents->ratio value)
-                         value))
-                     token-data)
+        period (token->ratio (last token-data))
+        ratios* (map token->ratio token-data)
         ratios (conj (drop-last 1 ratios*) 1)]
     (map (fn [ratio]
            {:bounded-ratio ratio

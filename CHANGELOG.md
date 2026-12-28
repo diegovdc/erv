@@ -81,5 +81,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed lattice played-note highlights being covered by node markers.
 - Period-reduced generators above the period in `pattern-1-over-x`, so `zig-zag`, `mos-sizes`, and explicit `:sizes` in `gen->scale-data-vec` agree with the bounded generator.
 - SCL parsing now combines header descriptions with trailing footer comments, bounds pitch rows by the declared note count, and throws on malformed pitch tokens.
+- SCL scale periods given as cents values are now converted to ratios, matching pitch row parsing.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

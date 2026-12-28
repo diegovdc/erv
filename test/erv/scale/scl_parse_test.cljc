@@ -111,6 +111,16 @@ Malformed scale
 This is un-commented prose after the notes
 ")
 
+(def cents-period-scl
+  "! cents-period.scl
+!
+Cents period
+ 2
+!
+ 600.0
+ 1200.0
+")
+
 (def prose-scl
   "! prose.scl
 !
@@ -199,6 +209,18 @@ This is un-commented prose after the notes
             {:bounded-ratio (conv/cents->ratio 700.0)
              :bounding-period period}]
            (scl/get-scale sample-scl)))))
+
+(deftest cents-period-test
+  (let [period (conv/cents->ratio 1200.0)]
+    (is (= [{:bounded-ratio 1 :bounding-period period}
+            {:bounded-ratio (conv/cents->ratio 600.0)
+             :bounding-period period}]
+           (scl/get-scale cents-period-scl)))
+    (is (= period
+           (-> (scl/parse-scl cents-period-scl)
+               :scale
+               last
+               :bounding-period)))))
 
 (deftest parse-scl-test
   (let [period (r 2 1)]
