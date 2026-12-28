@@ -77,5 +77,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a `:line-width` option to the horogram for thicker cell, radial, and ring borders.
 - Horogram ring boundaries are now drawn as true ellipses instead of per-cell polygon strokes, avoiding wavy borders at thick line widths.
 - Fixed lattice played-note highlights being covered by node markers.
+- Period-reduced generators above the period in `pattern-1-over-x`, so `zig-zag`, `mos-sizes`, and explicit `:sizes` in `gen->scale-data-vec` agree with the bounded generator.
 
 [Unreleased]: https://github.com/diegovdc/erv/compare/0.0.16...HEAD

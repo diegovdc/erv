@@ -118,6 +118,12 @@
          (mapv #(-> % :meta :size)
                (subject/gen->scale-data-vec 3/2 2 {:max-len 200})))))
 
+(deftest gen->scale-data-vec-unreduced-generator-sizes-test
+  (is (= (subject/gen->scale-data-vec 3 2)
+         (subject/gen->scale-data-vec
+          3 2
+          {:sizes (dedupe (zig-zag/mos-sizes 3 {:max-zig-zags 20}))}))))
+
 (deftest name-compatibility-test
   (is (vector? (subject/gen->scale-data-vec 3/2 2 {:max-len 2})))
   (is (= (subject/gen->scale-data-vec 3/2 2 {:max-len 2})

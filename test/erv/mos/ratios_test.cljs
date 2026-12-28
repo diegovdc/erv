@@ -2,6 +2,7 @@
   (:require
    [clojure.test :refer [deftest is testing]]
    [erv.mos.ratios :refer [gen->scale-data-vec]]
+   [erv.mos.zig-zag :as zig-zag]
    [erv.utils.exact :as exact.utils]))
 
 (deftest gen->scale-data-vec-test
@@ -142,6 +143,13 @@
     (is (= "36893488147419103232/36472996377170786403"
            (exact.utils/exact->string (last (:intervals/ratios last-meta)))))
     (is (every? js/isFinite (:intervals/cents last-meta)))))
+
+(deftest gen->scale-data-vec-unreduced-generator-sizes-test
+  (let [gen 3]
+    (is (= (gen->scale-data-vec gen 2)
+           (gen->scale-data-vec
+            gen 2
+            {:sizes (dedupe (zig-zag/mos-sizes gen {:max-zig-zags 20}))})))))
 
 (deftest gen->scale-data-vec-huge-generator-test
   (let [digits (apply str (repeat 400 "0"))

@@ -81,3 +81,15 @@
   (testing "generator 5/4 with period 3/2"
     (is (= (zig-zag-sizes 5/4 3/2 20)
            (valid-mos-sizes 5/4 3/2 20)))))
+
+(deftest period-reduction-test
+  (testing "Generators above the period normalize before zig-zagging"
+    (is (= (subject/pattern-1-over-x 10 3 {:period 2})
+           (subject/pattern-1-over-x 10 3/2 {:period 2})))
+    (is (= (subject/zig-zag 10 3 {:period 2})
+           (subject/zig-zag 10 3/2 {:period 2}))))
+  (testing "MOS sizes match the bounded generator"
+    (is (= (subject/mos-sizes 3/2 {:max-zig-zags 20})
+           (subject/mos-sizes 3 {:max-zig-zags 20})))
+    (is (= (subject/mos-sizes 5/4 {:max-zig-zags 20})
+           (subject/mos-sizes 5 {:max-zig-zags 20})))))

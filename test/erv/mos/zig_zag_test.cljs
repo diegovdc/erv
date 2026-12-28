@@ -27,3 +27,20 @@
                                  {:max-zig-zags 5
                                   :max-len 10
                                   :max-denom 10})))))
+
+(deftest period-reduction-test
+  (is (= (exact.utils/make-readable
+          (subject/zig-zag 10 (exact.utils/parse-ratio "3") {:period 2}))
+         (exact.utils/make-readable
+          (subject/zig-zag 10 (exact.utils/parse-ratio "3/2") {:period 2}))))
+  (is (= [2 3 5 7 12 17 29 41 53 94]
+         (vec (subject/mos-sizes (exact.utils/parse-ratio "3")
+                                 {:period 2
+                                  :max-zig-zags 20
+                                  :max-len 100}))))
+  (is (= (subject/mos-sizes (exact.utils/parse-ratio "5/4")
+                            {:period 2
+                             :max-zig-zags 20})
+         (subject/mos-sizes (exact.utils/parse-ratio "5")
+                            {:period 2
+                             :max-zig-zags 20}))))

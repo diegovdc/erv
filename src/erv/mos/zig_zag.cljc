@@ -1,12 +1,13 @@
 (ns erv.mos.zig-zag
   (:require
    [com.gfredericks.exact :as e]
-   [erv.utils.core :refer [decompose-ratio]]
+   [erv.utils.core :refer [decompose-ratio period-reduce]]
    [erv.utils.exact :as exact.utils]))
 
 (defn pattern-1-over-x
   [max-zig-zags x & {:keys [period] :or {period 2}}]
-  (let [x (double (exact.utils/->native x))
+  (let [x (period-reduce period x)
+        x (double (exact.utils/->native x))
         period (double (exact.utils/->native period))
         x (/ (Math/log x) (Math/log period))
         x (/ 1 x)]
