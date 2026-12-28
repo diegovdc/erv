@@ -661,9 +661,12 @@ Example scale
  2/1")
 #+end_src
 
-The parser accepts ratios, cents, comments, and trailing pitch labels.
-File-system helpers such as =spit-file= remain JVM-only; the pure parsing and
-formatting functions work in both Clojure and ClojureScript.
+The parser accepts ratios, cents, comments, and trailing pitch labels. It
+combines header descriptions with trailing footer comments into
+=:scl/description=, bounds pitch rows by the declared note count, and throws
+on unparseable pitch tokens. File-system helpers such as =spit-file= remain
+JVM-only; the pure parsing and formatting functions work in both Clojure and
+ClojureScript.
 
 ** TODO EDOs
 ** TODO Scale utilities

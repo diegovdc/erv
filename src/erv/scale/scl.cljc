@@ -174,30 +174,103 @@
 (defn- pitch-value?
   [value]
   #?(:clj (number? value)
-     :cljs (or (number? value) (exact.utils/exact? value))))
+     :cljs (or (exact.utils/exact? value)
+               (and (number? value) (js/isFinite value)))))
+
+(defn- comment-line?
+  [line]
+  (or (str/starts-with? line "!")
+      (str/starts-with? line ";")))
+
+(defn- content-line?
+  [line]
+  (and (not (str/blank? line))
+       (not (comment-line? line))))
+
+(defn- note-count
+  [line]
+  (let [token (-> line
+                  (str/split #"[!;]")
+                  first
+                  str/trim)]
+    (when (re-matches #"\d+" token)
+      #?(:clj (Long/parseLong token)
+         :cljs (js/parseInt token 10)))))
+
+(defn- strip-comment-prefix
+  [line]
+  (-> line
+      (str/replace #"^[!;]\s?" "")
+      str/trim))
+
+(defn- pitch-token
+  [line]
+  (let [without-comment (first (str/split line #"[!;]"))]
+    (->> (str/split without-comment #"\s+")
+         (remove str/blank?)
+         first)))
 
 (defn- parse-pitch-value
-  [value]
-  #?(:clj (read-string value)
-     :cljs (if (str/includes? value "/")
-             (exact.utils/parse-ratio value)
-             (js/parseFloat value))))
+  [token line]
+  (let [parsed (try
+                 #?(:clj (read-string token)
+                    :cljs (if (str/includes? token "/")
+                            (exact.utils/parse-ratio token)
+                            (js/parseFloat token)))
+                 (catch #?(:clj Exception :cljs :default) _ nil))]
+    (when-not (pitch-value? parsed)
+      (throw (ex-info (str "Invalid SCL pitch token: " token)
+                      {:token token :line line})))
+    parsed))
+
+(defn- scl-sections
+  [scl]
+  (let [lines (str/split-lines scl)
+        content-lines (keep-indexed
+                       (fn [i line]
+                         (when (content-line? line)
+                           [i line]))
+                       lines)
+        first-content (first content-lines)
+        first-count (some-> first-content second note-count)
+        has-header? (and first-content (nil? first-count))
+        header-description (when has-header?
+                             (str/trim (second first-content)))
+        count-entry (if first-count
+                      first-content
+                      (second content-lines))
+        count-index (when count-entry
+                      (first count-entry))
+        count (some-> count-entry second note-count)
+        count-content-index (when count-entry
+                              (if first-count 0 1))
+        pitch-entries (if (some? count)
+                        (->> content-lines
+                             (drop (inc count-content-index))
+                             (take count))
+                        (->> content-lines
+                             (drop (if header-description 1 0))))
+        last-pitch-index (if (seq pitch-entries)
+                           (first (last pitch-entries))
+                           count-index)
+        footer-description (when (some? last-pitch-index)
+                             (->> lines
+                                  (drop (inc last-pitch-index))
+                                  (filter comment-line?)
+                                  (map strip-comment-prefix)
+                                  (remove str/blank?)
+                                  (str/join "\n")
+                                  (#(when (seq %) %))))]
+    {:header-description header-description
+     :footer-description footer-description
+     :pitch-entries pitch-entries}))
 
 (defn- scale-token-data
   [scl]
-  (-> scl
-      (str/split #"\n")
-      (->>
-       (remove #(or (= \! (first %))
-                    (= \; (first %))
-                    (str/blank? %)))
-       (drop 1)
-       (map #(-> % str/trim (str/split #"[ !]") first))
-       (keep (fn [token]
-               (let [value (parse-pitch-value token)]
-                 (when (pitch-value? value)
-                   [token value]))))
-       (drop 1))))
+  (->> (:pitch-entries (scl-sections scl))
+       (keep (fn [[_ line]]
+               (let [token (pitch-token line)]
+                 [token (parse-pitch-value token line)])))))
 
 (defn get-title
   "Get the SCL scale title from the first comment line."
@@ -210,25 +283,29 @@
           str/trim))
 
 (defn get-description
-  "Get the SCL scale description from the first non-comment line."
+  "Get the SCL scale description.
+
+  Combines the header description with trailing footer comments after the
+  pitch list. Returns nil when neither is present."
   [scl]
-  (some-> scl
-          (str/split #"\n")
-          (->> (drop-while #(= \! (first %))))
-          first
-          str/trim))
+  (let [{:keys [header-description footer-description]} (scl-sections scl)
+        parts (remove nil? [header-description footer-description])]
+    (when (seq parts)
+      (str/join "\n" parts))))
 
 (defn parse-scale
   "Parse the pitch values in an SCL string.
 
-  Returns a sequence containing ratios or cents, matching the SCL pitch lines."
+  Uses the declared note count to bound pitch rows and throws on unparseable
+  tokens. Returns a sequence containing ratios or cents."
   [scl]
   (mapv second (scale-token-data scl)))
 
 (defn get-scale
   "Convert an SCL string into scale-note maps.
 
-  Each note has `:bounded-ratio` and `:bounding-period`."
+  Uses the declared note count to bound pitch rows. Each note has
+  `:bounded-ratio` and `:bounding-period`."
   [scl]
   (let [token-data (scale-token-data scl)
         period (second (last token-data))
@@ -247,7 +324,8 @@
   "Parse an SCL string into scale data.
 
   The returned map has `:scale` notes and `:meta` with the parsed title and
-  description when present."
+  description when present. The description combines the header text with
+  trailing footer comments."
   [scl]
   (let [scale (get-scale scl)
         title (get-title scl)
